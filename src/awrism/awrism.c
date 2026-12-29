@@ -309,7 +309,9 @@ int main(int narg, char **argv)
 	eq.nrprm.lmaxi = opt.lmaxi->ival[0];
 	eq.nrprm.narm = opt.narm->ival[0];
 
-	awrism_mgrid(&eq, &gp, &m);
+	exitcode = awrism_mgrid(&eq, &gp, &m);
+	if (exitcode)
+		goto err3;
 
 
 	exitcode = EXIT_SUCCESS;

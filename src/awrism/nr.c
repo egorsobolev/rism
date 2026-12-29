@@ -236,14 +236,15 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 		++i;
 	}
 
+	flag = err > *rtol || fabs(dE) > *etol;
 	*maxit = i;
 	*rtol = err;
-	*etol = abs(dE);
+	*etol = fabs(dE);
 
 	nrtm_cpu = clock() / (double) CLOCKS_PER_SEC - nrtm_cpu;
 	nrtm = walltime() * 1e-6 - nrtm;
 	print("NR: %.1lfs, BiCGStab: %.1lfs, CPU usage: %.1lf\n", nrtm, lntm, nrtm_cpu / nrtm);
 	print("RMSE(Z[%d]) = %.1e\n", i, err);
 
-	return 0; /* OK */
+	return flag ? 3 : 0;
 }

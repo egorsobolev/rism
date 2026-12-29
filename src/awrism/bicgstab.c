@@ -74,7 +74,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 			#pragma omp for reduction(+:sums2)
 			for (i = 0; i < N; i++) {
 				s[i] = r[i] - alpha * v[i];
-				sums2 += s[i];
+				sums2 += s[i] * s[i];
 			}
 			norms = sqrtf(sums2);
 			if (norms <= err) {
