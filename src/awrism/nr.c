@@ -51,11 +51,11 @@ double ftew_next(fterm_ew_t *f, double normd)
 	f->eta = f->gamma * f->eta * f->eta;
 	if (etaT > .1 && etaT > f->eta)
 		f->eta = etaT;
-	if (f->etaM < f->eta)
-		f->eta = f->etaM;
 	etaT = f->prec / normd;
 	if (etaT > f->eta)
 		f->eta = etaT;
+	if (f->etaM < f->eta)
+		f->eta = f->etaM;
 	f->normdT = normd;
 
 	return f->eta;
