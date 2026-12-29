@@ -42,6 +42,10 @@ void ftew_setdef(fterm_ew_t *f, double tol)
 double ftew_next(fterm_ew_t *f, double normd)
 {
 	double etaT;
+	if (normd == 0.0) {
+		f->eta = f->etaM;
+		return f->eta;
+	}
 	etaT = f->gamma * f->eta * f->eta;
 	f->eta = normd / f->normdT;
 	f->eta = f->gamma * f->eta * f->eta;
