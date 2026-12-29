@@ -34,7 +34,7 @@ void hnc(rismaw_t *p, const double *tuv, double *cuv, float *dcdt, double *en)
 			}
 		}
 	}
-	#pragma atomic
+	#pragma omp atomic
 	*en += p->puv.k * eni;
 }
 void hnc_c(rismaw_t *p, const double *tuv, double *cuv)

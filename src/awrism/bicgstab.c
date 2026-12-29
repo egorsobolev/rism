@@ -52,7 +52,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 		}
 		normr = sqrtf(sumr2);
 		if (normr <= err) {
-			#pragma omp single
+			#pragma omp single nowait
 			{
 				*tol = normr / normb;
 				*it = its;
@@ -63,13 +63,13 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 		while (more && its < maxit) {
 			Jx(eq_data, p, v);  /* Jx(eq, p, v) */
 			++its;
-			#pragma omp single nowait
+			#pragma omp single
 			hTv = 0.0f;
 			#pragma omp for reduction(+:hTv)
 			for (i = 0; i < N; i++)
 				hTv += h[i] * v[i];
 			alpha = rTh / hTv;
-			#pragma omp single nowait
+			#pragma omp single
 			sums2 = 0.0f;
 			#pragma omp for reduction(+:sums2)
 			for (i = 0; i < N; i++) {
@@ -81,7 +81,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 				#pragma omp for
 				for (i = 0; i < N; i++)
 					x[i] -= alpha * p[i];
-				#pragma omp single
+				#pragma omp single nowait
 				{
 					*tol = norms / normb;
 					*it = its;
@@ -92,10 +92,11 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 			}
 			Jx(eq_data, s, r);
 			++its;
-			#pragma omp single nowait
-			sTr = 0.0f;
-			#pragma omp single nowait
-			rTr = 0.0f;
+			#pragma omp single
+			{
+				sTr = 0.0f;
+				rTr = 0.0f;
+			}
 			#pragma omp for reduction(+:sTr, rTr)
 			for (i = 0; i < N; i++) {
 				sTr += s[i] * r[i];
@@ -105,7 +106,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 				omega = 0.;
 			else
 				omega = sTr/rTr;
-			#pragma omp single nowait
+			#pragma omp single
 			sumr2 = 0.0f;
 			#pragma omp for reduction(+:sumr2)
 			for (i = 0; i < N; i++) {
@@ -115,7 +116,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 			}
 			normr = sqrtf(sumr2);
 			if (normr <= err) {
-				#pragma omp single
+				#pragma omp single nowait
 				{
 					*tol = normr / normb;
 					*it = its;
@@ -125,7 +126,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 				break;
 			}
 			if (omega == 0.0f) {
-				#pragma omp single
+				#pragma omp single nowait
 				{
 					*tol = normr / normb;
 					*it = its;
@@ -136,13 +137,13 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 			}
 			beta=(alpha/omega)/rTh;
 			#pragma omp barrier
-			#pragma omp single nowait
+			#pragma omp single
 			rTh = 0.0f;
 			#pragma omp for reduction(+:rTh)
 			for (i = 0; i < N; i++)
 				rTh += r[i] * h[i];
 			if (rTh == 0.0f) {
-				#pragma omp single
+				#pragma omp single nowait
 				{
 					*tol = normr / normb;
 					*it = its;
@@ -157,7 +158,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 				p[i] = beta * p[i] + r[i] - beta * omega * v[i];
 		}
 		if (more) {
-			#pragma omp single
+			#pragma omp single nowait
 			{
 				*tol = rTr / normb;
 				*it = its;

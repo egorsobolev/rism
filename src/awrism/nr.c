@@ -170,7 +170,7 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 			eq->Z(eq->p, tN, d, &en1);
 
-			#pragma single nowait
+			#pragma omp single
 			sumd2 = 0.0;
 			#pragma omp for reduction(+:sumd2)
 			for (k = 0; k < n; k++)
@@ -187,13 +187,13 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 				eq->Z(eq->p, tN, d, &en1);
 
-				#pragma omp single nowait
+				#pragma omp single
 				sumd2 = 0.0;
 				#pragma omp for reduction(+:sumd2)
 				for (k = 0; k < n; k++)
 					sumd2 += d[k] * d[k];
 				errN = sqrt(sumd2) / sqrt_n;
-				#pragma omp single
+				#pragma omp single nowait
 				printf("* %d %lf %lf\n", j, errN, err);
 				++j;
 			}
