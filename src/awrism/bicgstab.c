@@ -68,6 +68,16 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 			#pragma omp for reduction(+:hTv)
 			for (i = 0; i < N; i++)
 				hTv += h[i] * v[i];
+			if (hTv == 0.0f) {
+				#pragma omp single nowait
+				{
+					*tol = normr / normb;
+					*it = its;
+					exitcode = 4;
+				}
+				more = 0;
+				break;
+			}
 			alpha = rTh / hTv;
 			#pragma omp single
 			sums2 = 0.0f;
