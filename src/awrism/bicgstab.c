@@ -170,7 +170,7 @@ int bicgstab(int N, const float *b, float *x, Jx_func *Jx, void *eq_data, float 
 		if (more) {
 			#pragma omp single nowait
 			{
-				*tol = rTr / normb;
+				*tol = normr / normb;
 				*it = its;
 				exitcode = 1;
 			}
