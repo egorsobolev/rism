@@ -106,10 +106,11 @@ int awrism_mgrid(eq_t *eq, grid_param_t *gp, mol_t *m)
 		rism->Z_data = (double *) (rism->Jx_data + eq->nJx);
 
 		/*
-		 nr_solver_data: float[2 * eq->nJx] + doulbe[3 * eq->nZ]
+		 nr_solver_data: float[2 * eq->nJx] + padding + double[3 * eq->nZ]
 		 linear_solver_data: float[5 * eq->nJx]
 		 */
 		eq->linear_solver_data = (float *) malloc(7 * eq->nJx * sizeof(float) +
+		                                          _Alignof(double) - 1 +
 		                                          3 * eq->nZ * sizeof(double));
 		if (!eq->linear_solver_data) {
 			printf("Error while allocating solver's workspace\n");

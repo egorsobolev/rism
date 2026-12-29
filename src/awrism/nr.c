@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <float.h>
+#include <stdint.h>
 #include <cblas.h>
 #include <time.h>
 
@@ -101,7 +102,11 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 	b = eq->nr_solver_data;
 	x = b + m;
-	d = (double *) (x + m);
+	{
+		uintptr_t addr = (uintptr_t) (x + m);
+		size_t padding = (_Alignof(double) - addr % _Alignof(double)) % _Alignof(double);
+		d = (double *) ((char *) (x + m) + padding);
+	}
 	s = d + n;
 	tN = s + n;
 

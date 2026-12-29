@@ -24,6 +24,7 @@ struct EQUATION
 	putx_func *putx;
 	void *p;
 	nrparm_t nrprm;
+	/* Space for 2*nJx floats, _Alignof(double)-1 padding bytes and 3*nZ doubles. */
 	float *nr_solver_data;
 	float *linear_solver_data;
 };
