@@ -206,7 +206,7 @@ int main(int narg, char **argv)
 	rism_opt_t opt;
 	void **argtable;
 	int nerrors;
-	int exitcode;
+	int exitcode = 1;
 
 	grid_param_t gp;
 	mol_t m;
