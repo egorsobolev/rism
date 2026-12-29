@@ -304,7 +304,7 @@ int main(int narg, char **argv)
 	eq.getb = &rismaw_getx;
 	eq.putx = &rismaw_putx;
 
-	eq.nrprm.maxi = opt.nrmaxi->ival[0] - 1;
+	eq.nrprm.maxi = opt.nrmaxi->ival[0];
 	eq.nrprm.etol = opt.etol->dval[0];
 	eq.nrprm.rtol = opt.rtol->dval[0];
 	eq.nrprm.lmaxi = opt.lmaxi->ival[0];

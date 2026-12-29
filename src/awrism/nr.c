@@ -142,7 +142,7 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 	print("    #     Nit F      t,s M   eta   ||Jx-Z||  RMSE(Z)       dE  RMSE(v)\n");
 	flush;
 	i = 0;
-	while (i <= *maxit && (err > *rtol || fabs(dE) > *etol)) {
+	while (i < *maxit && (err > *rtol || fabs(dE) > *etol)) {
 
 		nlit = maxlit;
 		eta = ftew_next(&fterm, err);
