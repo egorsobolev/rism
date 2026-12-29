@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <float.h>
+#include <stdint.h>
 #include <cblas.h>
 #include <time.h>
 
@@ -41,16 +42,20 @@ void ftew_setdef(fterm_ew_t *f, double tol)
 double ftew_next(fterm_ew_t *f, double normd)
 {
 	double etaT;
+	if (normd == 0.0) {
+		f->eta = f->etaM;
+		return f->eta;
+	}
 	etaT = f->gamma * f->eta * f->eta;
 	f->eta = normd / f->normdT;
 	f->eta = f->gamma * f->eta * f->eta;
 	if (etaT > .1 && etaT > f->eta)
 		f->eta = etaT;
-	if (f->etaM < f->eta)
-		f->eta = f->etaM;
 	etaT = f->prec / normd;
 	if (etaT > f->eta)
 		f->eta = etaT;
+	if (f->etaM < f->eta)
+		f->eta = f->etaM;
 	f->normdT = normd;
 
 	return f->eta;
@@ -101,7 +106,11 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 	b = eq->nr_solver_data;
 	x = b + m;
-	d = (double *) (x + m);
+	{
+		uintptr_t addr = (uintptr_t) (x + m);
+		size_t padding = (_Alignof(double) - addr % _Alignof(double)) % _Alignof(double);
+		d = (double *) ((char *) (x + m) + padding);
+	}
 	s = d + n;
 	tN = s + n;
 
@@ -133,12 +142,11 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 	print("    #     Nit F      t,s M   eta   ||Jx-Z||  RMSE(Z)       dE  RMSE(v)\n");
 	flush;
 	i = 0;
-	while (i <= *maxit && (err > *rtol || fabs(dE) > *etol)) {
+	while (i < *maxit && (err > *rtol || fabs(dE) > *etol)) {
 
 		nlit = maxlit;
 		eta = ftew_next(&fterm, err);
 		eps = (float) eta;
-		eps = 0.2;
 
 
 		lntmi = walltime() * 1e-6;
@@ -170,7 +178,7 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 			eq->Z(eq->p, tN, d, &en1);
 
-			#pragma single nowait
+			#pragma omp single
 			sumd2 = 0.0;
 			#pragma omp for reduction(+:sumd2)
 			for (k = 0; k < n; k++)
@@ -187,17 +195,17 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 
 				eq->Z(eq->p, tN, d, &en1);
 
-				#pragma omp single nowait
+				#pragma omp single
 				sumd2 = 0.0;
 				#pragma omp for reduction(+:sumd2)
 				for (k = 0; k < n; k++)
 					sumd2 += d[k] * d[k];
 				errN = sqrt(sumd2) / sqrt_n;
-				#pragma omp single
+				#pragma omp single nowait
 				printf("* %d %lf %lf\n", j, errN, err);
 				++j;
 			}
-			if (j >= maxarm) {
+			if (errN > err) {
 				/* no convergence of armigo*/
 				#pragma omp single nowait
 				fail = 1;
@@ -236,14 +244,15 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 		++i;
 	}
 
+	flag = err > *rtol || fabs(dE) > *etol;
 	*maxit = i;
 	*rtol = err;
-	*etol = abs(dE);
+	*etol = fabs(dE);
 
 	nrtm_cpu = clock() / (double) CLOCKS_PER_SEC - nrtm_cpu;
 	nrtm = walltime() * 1e-6 - nrtm;
 	print("NR: %.1lfs, BiCGStab: %.1lfs, CPU usage: %.1lf\n", nrtm, lntm, nrtm_cpu / nrtm);
 	print("RMSE(Z[%d]) = %.1e\n", i, err);
 
-	return 0; /* OK */
+	return flag ? 3 : 0;
 }

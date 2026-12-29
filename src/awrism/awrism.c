@@ -106,10 +106,11 @@ int awrism_mgrid(eq_t *eq, grid_param_t *gp, mol_t *m)
 		rism->Z_data = (double *) (rism->Jx_data + eq->nJx);
 
 		/*
-		 nr_solver_data: float[2 * eq->nJx] + doulbe[3 * eq->nZ]
+		 nr_solver_data: float[2 * eq->nJx] + padding + double[3 * eq->nZ]
 		 linear_solver_data: float[5 * eq->nJx]
 		 */
 		eq->linear_solver_data = (float *) malloc(7 * eq->nJx * sizeof(float) +
+		                                          _Alignof(double) - 1 +
 		                                          3 * eq->nZ * sizeof(double));
 		if (!eq->linear_solver_data) {
 			printf("Error while allocating solver's workspace\n");
@@ -205,7 +206,7 @@ int main(int narg, char **argv)
 	rism_opt_t opt;
 	void **argtable;
 	int nerrors;
-	int exitcode;
+	int exitcode = 1;
 
 	grid_param_t gp;
 	mol_t m;
@@ -303,13 +304,15 @@ int main(int narg, char **argv)
 	eq.getb = &rismaw_getx;
 	eq.putx = &rismaw_putx;
 
-	eq.nrprm.maxi = opt.nrmaxi->ival[0] - 1;
+	eq.nrprm.maxi = opt.nrmaxi->ival[0];
 	eq.nrprm.etol = opt.etol->dval[0];
 	eq.nrprm.rtol = opt.rtol->dval[0];
 	eq.nrprm.lmaxi = opt.lmaxi->ival[0];
 	eq.nrprm.narm = opt.narm->ival[0];
 
-	awrism_mgrid(&eq, &gp, &m);
+	exitcode = awrism_mgrid(&eq, &gp, &m);
+	if (exitcode)
+		goto err3;
 
 
 	exitcode = EXIT_SUCCESS;
