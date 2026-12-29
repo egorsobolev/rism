@@ -138,7 +138,6 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 		nlit = maxlit;
 		eta = ftew_next(&fterm, err);
 		eps = (float) eta;
-		eps = 0.2;
 
 
 		lntmi = walltime() * 1e-6;
