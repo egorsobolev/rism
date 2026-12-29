@@ -201,7 +201,7 @@ int nr(eq_t *eq, double *t, double *rtol, double *etol, int *maxit)
 				printf("* %d %lf %lf\n", j, errN, err);
 				++j;
 			}
-			if (j >= maxarm) {
+			if (errN > err) {
 				/* no convergence of armigo*/
 				#pragma omp single nowait
 				fail = 1;
