@@ -53,7 +53,8 @@ int main(int narg, char **argv)
 
 #ifdef MPI
 	MPI_File out;
-	int err, any_frame;
+	MPI_Status status;
+	int err, any_frame, written;
 	MPI_Offset pos, blen;
 
 	MPI_Init(&narg, &argv);
@@ -224,7 +225,11 @@ int main(int narg, char **argv)
 	while (have_frame && (fn <= 0 || traj.frm <= fn)) {
 		lavg_update(x, l, &s);
 #ifdef MPI
-		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, MPI_STATUS_IGNORE);
+		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, &status);
+		if (!err)
+			err = MPI_Get_count(&status, MPI_FLOAT, &written);
+		if (!err && written != s.nfun)
+			err = MPI_ERR_IO;
 		if (err) {
 			set_mpi_error(err);
 			print_error("lavg_writefrm");
