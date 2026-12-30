@@ -106,76 +106,47 @@ void sprw_del(sprw_t *w)
 #define max(a, b) ((a) > (b) ? a : b)
 #define min(a, b) ((a) < (b) ? a : b)
 
+/* The float variant samples coefficients at incw - 1, 2 * incw - 1, ... */
+#define SPRW_MUL_BODY(TYPE, COPY, FIRST, STEP) \
+	int np, s, i0, n, u, v, j, i, l, k, t, incu; \
+	TYPE a; \
+	incu = ngrid * natv; \
+	np = incu * natu; \
+	COPY(np, x, 1, r, 1); \
+	for (s = 0; s < w->nfun; s++) { \
+		i0 = w->i[s]; \
+		if (i0 < w->nl) { \
+			n = w->ngl; \
+			i0 *= w->ngl; \
+		} else { \
+			n = w->ngs; \
+			i0 = w->ngs * i0 + (w->ngl - w->ngs) * w->nl; \
+		} \
+		u = (int) (sqrt(2.0 * s + 0.25) + 0.5); \
+		j = s - u * (u - 1) / 2; \
+		l = u * incu; \
+		k = j * incu; \
+		for (v = 0; v < natv; v++) { \
+			t = (FIRST); \
+			for (i = 0; i < n; i++) { \
+				a = (TYPE) w->s[i0 + t]; \
+				r[l+i] += a * x[k+i]; \
+				r[k+i] += a * x[l+i]; \
+				t += (STEP); \
+			} \
+			l += ngrid; \
+			k += ngrid; \
+		} \
+	}
+
 void sprw_mul_dbl(const sprw_t *w, int ngrid, int natv, int natu, const double *x, double *r)
 {
-	int np, s, i0, n, u, v, j, i, l, k, incu;
-	double a;
-
-	incu = ngrid * natv;
-	np = incu * natu;
-
-	cblas_dcopy(np, x, 1, r, 1);
-	for (s = 0; s < w->nfun; s++) {
-		i0 = w->i[s];
-		if (i0 < w->nl) {
-			n = w->ngl;
-			i0 *= w->ngl;
-		} else {
-			n = w->ngs;
-			i0 = w->ngs * i0 + (w->ngl - w->ngs) * w->nl;
-		}
-		u = (int) (sqrt(2.0 * s + 0.25) + 0.5);
-		j = s - u * (u - 1) / 2;
-
-		l = u * incu;
-		k = j * incu;
-
-		for (v = 0; v < natv; v++) {
-			for (i = 0; i < n; i++) {
-				a = (double) w->s[i0+i];
-				r[l+i] += a * x[k+i];
-				r[k+i] += a * x[l+i];
-			}
-			l += ngrid;
-			k += ngrid;
-		}
-	}
+	SPRW_MUL_BODY(double, cblas_dcopy, 0, 1)
 }
 
 void sprw_mul_flt(const sprw_t *w, int incw, int ngrid, int natv, int natu, const float *x, float *r)
 {
-	int np, s, i0, n, u, v, j, i, l, k, t, incu;
-	float a;
-
-	incu = ngrid * natv;
-	np = incu * natu;
-
-	cblas_scopy(np, x, 1, r, 1);
-	for (s = 0; s < w->nfun; s++) {
-		i0 = w->i[s];
-		if (i0 < w->nl) {
-			n = w->ngl;
-			i0 *= w->ngl;
-		} else {
-			n = w->ngs;
-			i0 = w->ngs * i0 + (w->ngl - w->ngs) * w->nl;
-		}
-		u = (int) (sqrt(2.0 * s + 0.25) + 0.5);
-		j = s - u * (u - 1) / 2;
-
-		l = u * incu;
-		k = j * incu;
-
-		for (v = 0; v < natv; v++) {
-			t = incw - 1;
-			for (i = 0; i < n; i++) {
-				a = w->s[i0 + t];
-				r[l+i] += a * x[k+i];
-				r[k+i] += a * x[l+i];
-				t += incw;
-			}
-			l += ngrid;
-			k += ngrid;
-		}
-	}
+	SPRW_MUL_BODY(float, cblas_scopy, incw - 1, incw)
 }
+
+#undef SPRW_MUL_BODY
