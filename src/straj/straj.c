@@ -5,6 +5,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <limits.h>
 
 #include <argtable2.h>
 
@@ -45,6 +46,7 @@ int main(int narg, char **argv)
 	float *x = NULL, *l;
 	ambtraj_t traj;
 	int f0, fn, nskip, have_frame = 0;
+	long long max_f0, skip;
 	double tic, toc;
 	int exitcode;
 	int rank, nproc;
@@ -109,9 +111,16 @@ int main(int narg, char **argv)
 		printf("invalid value of option -s, --step=<m>\n");
 		goto err1;
 	}
-	f0 = opt_beg->ival[0] + opt_step->ival[0] * rank - 1;
+	max_f0 = (long long) opt_beg->ival[0] - 1 + (long long) opt_step->ival[0] * (nproc - 1);
+	skip = (long long) opt_step->ival[0] * nproc - 1;
+	if (max_f0 > INT_MAX || skip > INT_MAX) {
+		if (!rank)
+			printf("start and step exceed supported frame range\n");
+		goto err1;
+	}
+	f0 = (int) ((long long) opt_beg->ival[0] - 1 + (long long) opt_step->ival[0] * rank);
 	fn = opt_fin->ival[0];
-	nskip = opt_step->ival[0] * nproc - 1;
+	nskip = (int) skip;
 	if (fn > 0 && opt_beg->ival[0] > fn) {
 		printf("Nothing to do. Exit.\n");
 		goto err1;
