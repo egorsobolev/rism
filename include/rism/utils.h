@@ -6,6 +6,9 @@
 typedef int64_t walltime_t;
 walltime_t walltime();
 
+/* Split total >= 0 items into parts > 0 contiguous blocks; 0 <= part < parts. */
+void rism_partition_block(int total, int parts, int part, int *start, int *length);
+
 #ifdef MPI
 #include <mpi.h>
 

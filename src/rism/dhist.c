@@ -80,15 +80,7 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 void dhist_setlocal(int nfun, int n, int p, dhist_t *d)
 {
-	int r;
-	d->fn = nfun / n;
-	r = nfun - d->fn * n;
-	if (p < r) {
-		d->fn += 1;
-		d->f0 = d->fn * p;
-	} else {
-		d->f0 = d->fn * p + r;
-	}
+	rism_partition_block(nfun, n, p, &d->f0, &d->fn);
 }
 
 void dhist_free(dhist_t *d)

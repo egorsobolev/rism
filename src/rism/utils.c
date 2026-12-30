@@ -18,6 +18,16 @@ walltime_t walltime()
 	return micros;
 }
 
+void rism_partition_block(int total, int parts, int part, int *start, int *length)
+{
+	int base, remainder;
+
+	base = total / parts;
+	remainder = total - base * parts;
+	*start = base * part + (part < remainder ? part : remainder);
+	*length = base + (part < remainder);
+}
+
 #ifdef MPI
 void rism_mpi_init(int *argc, char ***argv, int *rank, int *nproc)
 {

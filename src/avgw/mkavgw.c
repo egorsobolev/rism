@@ -96,10 +96,8 @@ static void avgw_cycle_block(int nfun, int nc, int cycle, int cpos,
 	r = nfun - *ns * nc;
 	*ns += (cycle < r);
 
-	*blen = *ns / nproc;
-	r = *ns - *blen * nproc;
-	*bpos = cpos + *blen * rank + (rank < r ? rank : r);
-	*blen += (rank < r);
+	rism_partition_block(*ns, nproc, rank, bpos, blen);
+	*bpos += cpos;
 }
 
 int main(int narg, char **argv)
