@@ -98,7 +98,7 @@ void ssplint_uni(int n, const float *ya, const float *y2a, int m, float x0, floa
 	x = x0;
 	for (i = 0; i < m; i++) {
 		klo = (int) floor(x);
-		khi = (int) ceil(x);
+		khi = klo + 1;
 		if (klo < 0) {
 			klo = 0;
 			khi = 1;
