@@ -239,9 +239,6 @@ int main(int narg, char **argv)
 				goto err6;
 			}
 		}
-		toc = walltime();
-		if (!rank)
-			printf("%10lf s, %ld bytes, %d frames, %d pairs\n", toc - tic, (3 * s.natm + s.nfun) * sizeof(float) + 4 * s.nfun * sizeof(double), s.nfrm, s.nfun);
 	} else {
 		printf("Trajectory has only %d frame(s).\n", traj.frm);
 		printf("Nothing was done.\n");
@@ -256,12 +253,17 @@ err6:
 		abort_mpi_on_error();
 		exitcode = EXIT_FAILURE;
 	}
+	MPI_Allreduce(MPI_IN_PLACE, &exitcode, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
 #else
 	if (fclose(out)) {
 		perror("fclose");
 		exitcode = EXIT_FAILURE;
 	}
 #endif
+	if (exitcode == EXIT_SUCCESS && s.nfrm && !rank) {
+		toc = walltime();
+		printf("%10lf s, %ld bytes, %d frames, %d pairs\n", toc - tic, (3 * s.natm + s.nfun) * sizeof(float) + 4 * s.nfun * sizeof(double), s.nfrm, s.nfun);
+	}
 err5:
 	free(l);
 err4:
