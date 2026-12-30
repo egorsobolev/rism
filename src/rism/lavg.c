@@ -38,13 +38,17 @@ void lavg_free(lavg_t *s)
 #ifdef MPI
 int lavg_writehdr(const lavg_t *s, MPI_File f)
 {
-	int n, err;
+	int n, err, written;
+	MPI_Status status;
 	n = 4 * s->nfun;
 
-
-	err = MPI_File_write_at(f, 0 , s, 3, MPI_INT, MPI_STATUS_IGNORE);
+	err = MPI_File_write_at(f, 0, s, 3, MPI_INT, &status);
+	if (!err) err = MPI_Get_count(&status, MPI_INT, &written);
+	if (!err && written != 3) err = MPI_ERR_IO;
 	if (err) goto mpi_err1;
-	err = MPI_File_write_at(f, 3 * sizeof(int), s->mn, n, MPI_DOUBLE, MPI_STATUS_IGNORE);
+	err = MPI_File_write_at(f, 3 * sizeof(int), s->mn, n, MPI_DOUBLE, &status);
+	if (!err) err = MPI_Get_count(&status, MPI_DOUBLE, &written);
+	if (!err && written != n) err = MPI_ERR_IO;
 	if (err) goto mpi_err1;
 
 	return 0;
@@ -57,7 +61,8 @@ int lavg_writehdr(const lavg_t *s, FILE *f)
 {
 	int n;
 	n = 4 * s->nfun;
-	fseek(f, 0L, SEEK_SET);
+	if (fseek(f, 0L, SEEK_SET))
+		goto err1;
 	if (fwrite(s, sizeof(int), 3, f) != 3)
 		goto err1;
 	if (fwrite(s->mn, sizeof(double), n, f) != n)
@@ -143,11 +148,12 @@ void lavg_update(const float *x, float *l, lavg_t *s)
 int lavg_finish(lavg_t *s)
 {
 	int i, nfrm;
-	double m;
+	double m, variance;
 
 #ifdef MPI
 	int rank, err;
-	MPI_Allreduce(MPI_IN_PLACE, &s->nfrm, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+	err = MPI_Allreduce(MPI_IN_PLACE, &s->nfrm, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
 #endif
 	if (!s->nfrm)
 		return 0;
@@ -180,7 +186,8 @@ int lavg_finish(lavg_t *s)
 	m = 1.0 / (s->nfrm - 1);
 	for (i = 0; i < s->nfun; i++) {
 		s->mean[i] /= s->nfrm;
-		s->std[i] = sqrt(m * (s->std[i] - s->nfrm * s->mean[i] * s->mean[i]));
+		variance = m * (s->std[i] - s->nfrm * s->mean[i] * s->mean[i]);
+		s->std[i] = sqrt(variance < 0 ? 0 : variance);
 	}
 	return 0;
 #ifdef MPI
