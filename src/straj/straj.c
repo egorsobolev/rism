@@ -207,7 +207,7 @@ int main(int narg, char **argv)
 	}
 	fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET);
 #endif
-	while (have_frame && !feof(traj.f) && (fn <= 0 || traj.frm <= fn)) {
+	while (have_frame && (fn <= 0 || traj.frm <= fn)) {
 		lavg_update(x, l, &s);
 #ifdef MPI
 		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, MPI_STATUS_IGNORE);
@@ -226,21 +226,22 @@ int main(int narg, char **argv)
 #endif
 		if (fn > 0 && nskip >= fn - traj.frm)
 			break;
+		if (feof(traj.f))
+			break;
+		if (amb_ignore(&traj, nskip) == -1) {
+			perror("amb_ignore");
+			abort_mpi_on_error();
+			goto err6;
+		}
 		if (!feof(traj.f)) {
-			if (amb_ignore(&traj, nskip) == -1) {
-				perror("amb_ignore");
+			have_frame = amb_read(&traj, x);
+			if (have_frame == -1) {
+				perror("amb_read");
 				abort_mpi_on_error();
 				goto err6;
 			}
-			if (!feof(traj.f)) {
-				have_frame = amb_read(&traj, x);
-				if (have_frame == -1) {
-					perror("amb_read");
-					abort_mpi_on_error();
-					goto err6;
-				}
-			}
-		}
+		} else
+			break;
 	}
 	if (lavg_finish(&s)) {
 		print_error("lavg_finish");
