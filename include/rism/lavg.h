@@ -2,6 +2,7 @@
 #define __RISM_LAVG_H
 
 #include <stdio.h>
+#include <stdint.h>
 
 struct LAVG {
   int natm;
@@ -15,6 +16,8 @@ struct LAVG {
 
 typedef struct LAVG lavg_t;
 
+/* Size of the on-disk header in bytes; nfun must be nonnegative. */
+uint64_t lavg_header_size(int nfun);
 int lavg_init(int natm, lavg_t *s);
 void lavg_free(lavg_t *s);
 void lavg_update(const float *x, float *l, lavg_t *s);

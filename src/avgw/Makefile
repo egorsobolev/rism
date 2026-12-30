@@ -1,56 +1,14 @@
 include ../config.mk
 
-SRC=$(wildcard *.c)
-OBJMPI = $(addprefix .o.mpi/,$(SRC:.c=.o))
-OBJSRL = $(addprefix .o.serial/,$(SRC:.c=.o))
-
 all:    serial mpi
 
 serial: mkavgw
 
 mpi:    mkavgw.MPI
 
-.o.serial/%.o:  %.c
-	$(CC) $(CFLAGS) -I../../include -c -o $@ $<
+include ../objects.mk
 
-.o.mpi/%.o:     %.c
-	$(MPICC) -DMPI $(CFLAGS) $(MPICFLAGS) -I../../include -c -o $@ $<
-
-$(OBJMPI):      | .o.mpi
-
-$(OBJSRL):      | .o.serial
-
-.o.mpi:
-	mkdir .o.mpi
-
-.o.serial:
-	mkdir .o.serial
-
-mkavgw:	librism.a ../../lib/libcpocketfft.a $(OBJSRL)
-	$(CC) $(LFLAGS) -L../../lib $(OBJSRL) -lrism -largtable2 \
-		-lm -lcpocketfft -lstdc++ \
-		-o ../../bin/$@
-
-mkavgw.MPI:	librism-mpi.a ../../lib/libcpocketfft.a $(OBJMPI)
-	$(MPICC) $(LFLAGS) $(MPILFLAGS) -L../../lib $(OBJMPI) \
-		-lrism-mpi -largtable2 -lm -lcpocketfft -lstdc++ \
-		-o ../../bin/$@
-
-librism.a:
-	cd ../rism && make serial
-
-librism-mpi.a:
-	cd ../rism && make mpi
-
-../../lib/libcpocketfft.a:
-	{ \
-	cd ../../cpocketfft/src ; \
-	make ; \
-	cp libcpocketfft.a ../../lib ; \
-	cp fft.h ../../include ; \
-	}
-
-.PHONY: clean
-clean:
-	-rm -rf .o.mpi .o.serial ../../bin/mkavgw ../../bin/mkavgw.MPI
-	-rm -rf ../../lib/libcpocketfft.a ../../include/fft.h
+PROGRAM = mkavgw
+PROGRAM_FFT = 1
+PROGRAM_LIBS = -lm
+include ../program.mk

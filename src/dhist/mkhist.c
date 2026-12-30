@@ -2,6 +2,8 @@
 #include <rism/dhist.h>
 #include <rism/error.h>
 #include <rism/utils.h>
+#include <rism/cli.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -31,7 +33,7 @@ int main(int narg, char **argv)
 		opt_out = arg_file1(NULL, NULL, "<h-file>", "output histograms file"),
 		end = arg_end(20),
 	};
-	int nerrors;
+	enum rism_cli_result cli_result;
 	double tic, toc;
 	int exitcode;
 	lavg_t s;
@@ -40,14 +42,10 @@ int main(int narg, char **argv)
 	int rank, nproc;
 
 #ifdef MPI
-	int err, failed, any_failed;
+	int err, failed, any_failed, opened;
 	MPI_File in, out;
 
-	MPI_Init(&narg, &argv);
-	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	MPI_Comm_size(MPI_COMM_WORLD, &nproc);
-	if (!rank)
-		printf("Run on %d processors\n", nproc);
+	rism_mpi_init(&narg, &argv, &rank, &nproc);
 #else
 	FILE *in, *out;
 
@@ -65,22 +63,15 @@ int main(int narg, char **argv)
 
 	opt_np->ival[0] = 8192;
 	opt_dr->dval[0] = 0.014;
-	nerrors = arg_parse(narg, argv, argtable);
-	if (opt_help->count > 0) {
-		printf("Usage: %s", argv[0]);
-		arg_print_syntax(stdout, argtable,"\n");
-		arg_print_glossary(stdout, argtable,"  %-20s %s\n");
+	cli_result = rism_cli_parse(narg, argv, argtable, opt_help, end, stdout,
+			"  %-20s %s\n");
+	if (cli_result == RISM_CLI_HELP) {
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
 	exitcode = EXIT_FAILURE;
-	/* If the parser returned any errors then display them and exit */
-	if (nerrors > 0) {
-		/* Display the error details contained in the arg_end struct.*/
-		arg_print_errors(stdout, end, argv[0]);
-		printf("Try '%s --help' for more information.\n", argv[0]);
+	if (cli_result == RISM_CLI_ERROR)
 		goto err1;
-	}
 	if (opt_np->ival[0] <= 0) {
 		if (!rank)
 			fprintf(stderr, "%s: grid size must be positive\n", argv[0]);
@@ -93,18 +84,11 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	err = MPI_File_open(MPI_COMM_WORLD, opt_in->filename[0], MPI_MODE_RDONLY , MPI_INFO_NULL, &in);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_open:");
+	if (rism_open_input(opt_in->filename[0], MPI_COMM_WORLD, &in))
 		goto err1;
-	}
 #else
-	in = fopen(opt_in->filename[0], "rb");
-	if (!in) {
-		perror("fopen");
+	if (rism_open_input(opt_in->filename[0], &in))
 		goto err1;
-	}
 #endif
 /*  printf("opened\n");*/
 	if (lavg_readhdr(&s, in)) {
@@ -153,9 +137,7 @@ int main(int narg, char **argv)
 #endif
 /*  printf("processed\n");*/
 #ifdef MPI
-	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
-	if (!err)
-		err = MPI_File_set_size(out, 0);
+	err = rism_mpi_open_output(opt_out->filename[0], MPI_COMM_WORLD, &out, &opened);
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_File_open:");
@@ -198,20 +180,7 @@ int main(int narg, char **argv)
 
 err6:
 #ifdef MPI
-	err = MPI_File_close(&out);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_close");
-		exitcode = EXIT_FAILURE;
-	}
-	failed = exitcode != EXIT_SUCCESS;
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-		exitcode = EXIT_FAILURE;
-	} else if (any_failed)
-		exitcode = EXIT_FAILURE;
+	rism_mpi_close_file(&out, &exitcode, MPI_COMM_WORLD);
 #else
 	if (fclose(out)) {
 		perror("fclose");

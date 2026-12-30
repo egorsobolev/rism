@@ -3,6 +3,7 @@
 #include <rism/grid.h>
 #include <rism/strtools.h>
 #include <rism/error.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -127,18 +128,16 @@ int avgw_shapes_unique(const char *prefix, int n, const gridparam_t *p)
 #ifdef MPI
 int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, MPI_File *f)
 {
-	int i, err;
+	int i, err, opened;
 	char fn[4096];
 
 	for (i = 0; i < n; i++) {
 		avgw_shape_filename(prefix, &p[i], fn);
 
-		err = MPI_File_open(MPI_COMM_WORLD, fn, MPI_MODE_WRONLY | MPI_MODE_CREATE , MPI_INFO_NULL, &f[i]);
-		if (err)
-			break;
-		err = MPI_File_set_size(f[i], 0);
+		err = rism_mpi_open_output(fn, MPI_COMM_WORLD, &f[i], &opened);
 		if (err) {
-			MPI_File_close(&f[i]);
+			if (opened)
+				MPI_File_close(&f[i]);
 			break;
 		}
 	}

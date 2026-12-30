@@ -1,5 +1,6 @@
 #include <rism/lavg.h>
 #include <rism/error.h>
+#include <rism/utils.h>
 
 #include <stdlib.h>
 #include <memory.h>
@@ -11,20 +12,32 @@
 #include <mpi/mpi.h>
 #endif
 
+uint64_t lavg_header_size(int nfun)
+{
+	return 3 * sizeof(int) + (uint64_t) 4 * nfun * sizeof(double);
+}
+
+static int lavg_alloc_stats(lavg_t *s)
+{
+	s->mn = (double *) calloc(4 * s->nfun, sizeof(double));
+	if (!s->mn)
+		return -1;
+	s->mx = s->mn + s->nfun;
+	s->mean = s->mx + s->nfun;
+	s->std = s->mean + s->nfun;
+	return 0;
+}
+
 int lavg_init(int natm, lavg_t *s)
 {
 	int i;
 	s->natm = natm;
 	s->nfun = natm * (natm - 1) / 2;
 	s->nfrm = 0;
-	s->mn = (double *) calloc(4 * s->nfun, sizeof(double));
-	if (!s->mn) {
+	if (lavg_alloc_stats(s)) {
 		set_std_error();
 		return -1;
 	}
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 	for (i = 0; i < s->nfun; i++)
 		s->mn[i] = DBL_MAX;
 	return 0;
@@ -38,17 +51,15 @@ void lavg_free(lavg_t *s)
 #ifdef MPI
 int lavg_writehdr(const lavg_t *s, MPI_File f)
 {
-	int n, err, written;
+	int n, err;
 	MPI_Status status;
 	n = 4 * s->nfun;
 
 	err = MPI_File_write_at(f, 0, s, 3, MPI_INT, &status);
-	if (!err) err = MPI_Get_count(&status, MPI_INT, &written);
-	if (!err && written != 3) err = MPI_ERR_IO;
+	err = rism_mpi_check_count(err, &status, MPI_INT, 3);
 	if (err) goto mpi_err1;
 	err = MPI_File_write_at(f, 3 * sizeof(int), s->mn, n, MPI_DOUBLE, &status);
-	if (!err) err = MPI_Get_count(&status, MPI_DOUBLE, &written);
-	if (!err && written != n) err = MPI_ERR_IO;
+	err = rism_mpi_check_count(err, &status, MPI_DOUBLE, n);
 	if (err) goto mpi_err1;
 
 	return 0;
@@ -84,12 +95,8 @@ int lavg_readhdr(lavg_t *s, MPI_File f)
 		goto mpi_err1;
 
 	n = 4 * s->nfun;
-	s->mn = (double *) calloc(n, sizeof(double));
-	if (!s->mn)
+	if (lavg_alloc_stats(s))
 		return -1;
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 
 	err = MPI_File_read_all(f, s->mn, n, MPI_DOUBLE, MPI_STATUS_IGNORE);
 	if (err)
@@ -107,12 +114,8 @@ int lavg_readhdr(lavg_t *s, FILE *f)
 	if (fread(s, sizeof(int), 3, f) != 3)
 		return -1;
 	n = 4 * s->nfun;
-	s->mn = (double *) calloc(n, sizeof(double));
-	if (!s->mn)
+	if (lavg_alloc_stats(s))
 		return -1;
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 	if (fread(s->mn, sizeof(double), n, f) != n)
 		return -1;
 	return 0;
@@ -160,22 +163,17 @@ int lavg_finish(lavg_t *s)
 
 #ifdef MPI
 	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	if (rank) {
-		err = MPI_Reduce(s->mn, NULL, s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(s->mx, NULL, s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(s->mean, NULL, 2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mn : MPI_IN_PLACE, rank ? NULL : s->mn,
+			s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mx : MPI_IN_PLACE, rank ? NULL : s->mx,
+			s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mean : MPI_IN_PLACE, rank ? NULL : s->mean,
+			2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	if (rank)
 		return 0;
-	} else {
-		err = MPI_Reduce(MPI_IN_PLACE, s->mn, s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(MPI_IN_PLACE, s->mx, s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(MPI_IN_PLACE, s->mean, 2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-	}
 #endif
 
 	if (s->nfrm == 1) {

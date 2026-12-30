@@ -4,6 +4,7 @@
 #include <rism/grid.h>
 #include <rism/interp.h>
 #include <rism/error.h>
+#include <rism/utils.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -111,7 +112,7 @@ int avgw_write_hdr(avgw_mtx_t *W, MPI_File f)
 	static MPI_Aint disp[] = {offsetof(avgw_mtx_t, np), offsetof(avgw_mtx_t, dr), offsetof(avgw_mtx_t, nfun)};
 	MPI_Datatype hdrtype;
 	MPI_Status status;
-	int err, nwritten;
+	int err;
 
 	err = MPI_Type_create_struct(3, len, disp, tp, &hdrtype);
 	if (err)
@@ -123,10 +124,7 @@ int avgw_write_hdr(avgw_mtx_t *W, MPI_File f)
 	if (err)
 		goto err2;
 	err = MPI_File_write(f, W, 1, hdrtype, &status);
-	if (!err)
-		err = MPI_Get_count(&status, hdrtype, &nwritten);
-	if (!err && nwritten != 1)
-		err = MPI_ERR_IO;
+	err = rism_mpi_check_count(err, &status, hdrtype, 1);
 	if (err)
 		goto err2;
 	err = MPI_Type_free(&hdrtype);

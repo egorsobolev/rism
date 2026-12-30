@@ -21,6 +21,8 @@ struct DHIST
 
 typedef struct DHIST dhist_t;
 
+/* Size of the on-disk header and index arrays; nfun must be nonnegative. */
+uint64_t dhist_header_size(int nfun);
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d);
 void dhist_free(dhist_t *d);
 void dhist_setlocal(int nfun, int n, int p, dhist_t *d);

@@ -3,6 +3,8 @@
 #include <rism/interp.h>
 #include <rism/error.h>
 #include <rism/utils.h>
+#include <rism/cli.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -23,45 +25,20 @@
 #ifdef MPI
 static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
 {
-	int err, failed, any_failed;
+	int err;
 
 	err = MPI_File_seek_shared(f, offset, MPI_SEEK_SET);
-	failed = err != MPI_SUCCESS;
-	if (failed) {
-		set_mpi_error(err);
-		print_error("MPI_File_seek_shared");
-	}
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (err != MPI_SUCCESS) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-		return -1;
-	}
-	return any_failed ? -1 : 0;
+	return rism_mpi_sync_error(err, MPI_COMM_WORLD, "MPI_File_seek_shared");
 }
 
 static int avgw_write_ordered(MPI_File f, const void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
-	int err, nwritten, failed, any_failed;
+	int err;
 
 	err = MPI_File_write_ordered(f, buf, count, type, &status);
-	if (err == MPI_SUCCESS)
-		err = MPI_Get_count(&status, type, &nwritten);
-	if (err == MPI_SUCCESS && nwritten != count)
-		err = MPI_ERR_IO;
-	failed = err != MPI_SUCCESS;
-	if (failed) {
-		set_mpi_error(err);
-		print_error("MPI_File_write_ordered");
-	}
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (err != MPI_SUCCESS) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-		return -1;
-	}
-	return any_failed ? -1 : 0;
+	err = rism_mpi_check_count(err, &status, type, count);
+	return rism_mpi_sync_error(err, MPI_COMM_WORLD, "MPI_File_write_ordered");
 }
 #endif
 
@@ -88,6 +65,16 @@ int ncycles(int nf, int ne, int np)
 	return nsess;
 }
 
+static void avgw_cycle_block(int nfun, int nc, int cycle,
+		int nproc, int rank, int *ns, int *bpos, int *blen)
+{
+	int cpos;
+
+	rism_partition_block(nfun, nc, cycle, &cpos, ns);
+	rism_partition_block(*ns, nproc, rank, bpos, blen);
+	*bpos += cpos;
+}
+
 int main(int narg, char **argv)
 {
 	struct arg_str *opt_shape;
@@ -104,7 +91,7 @@ int main(int narg, char **argv)
 		opt_out = arg_file1(NULL, NULL, "<aw-file>", "output aw-files prefix"),
 		end = arg_end(20),
 	};
-	int nerrors;
+	enum rism_cli_result cli_result;
 	double tic, toc;
 	int exitcode;
 	avgw_shapes_t s;
@@ -117,20 +104,16 @@ int main(int narg, char **argv)
 	/*  float *fcut; */
 	avgw_outbuf_t cut[GRID_SHAPES_MAX];
 	unsigned long pos;
-	int nc, ns, cpos, bpos, blen, nb, r, hlen;
+	int nc, ns, bpos, blen, nb, r, hlen;
 	int nproc, rank;
 
 #ifdef MPI
-	int err, failed, any_failed, nread;
+	int err, failed, any_failed;
 	MPI_File in;
 	MPI_Status status;
 	MPI_Offset file_size, expected_size;
 
-	MPI_Init(&narg, &argv);
-	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	MPI_Comm_size(MPI_COMM_WORLD, &nproc);
-	if (!rank)
-		printf("Run on %d processors\n", nproc);
+	rism_mpi_init(&narg, &argv, &rank, &nproc);
 #else
 	FILE *in;
 
@@ -146,36 +129,22 @@ int main(int narg, char **argv)
 		goto err1;
 	}
 
-	nerrors = arg_parse(narg, argv, argtable);
-	if (opt_help->count > 0) {
-		printf("Usage: %s", argv[0]);
-		arg_print_syntax(stdout, argtable,"\n");
-		arg_print_glossary(stdout, argtable,"  %-26s %s\n");
+	cli_result = rism_cli_parse(narg, argv, argtable, opt_help, end, stderr,
+			"  %-26s %s\n");
+	if (cli_result == RISM_CLI_HELP) {
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
 	exitcode = EXIT_FAILURE;
-	/* If the parser returned any errors then display them and exit */
-	if (nerrors > 0) {
-		/* Display the error details contained in the arg_end struct.*/
-		arg_print_errors(stderr, end, argv[0]);
-		fprintf(stderr, "Try '%s --help' for more information.\n", argv[0]);
+	if (cli_result == RISM_CLI_ERROR)
 		goto err1;
-	}
 
 #ifdef MPI
-	err = MPI_File_open(MPI_COMM_WORLD, opt_in->filename[0], MPI_MODE_RDONLY , MPI_INFO_NULL, &in);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_open:");
+	if (rism_open_input(opt_in->filename[0], MPI_COMM_WORLD, &in))
 		goto err1;
-	}
 #else
-	in = fopen(opt_in->filename[0], "rb");
-	if (!in) {
-		perror("fopen");
+	if (rism_open_input(opt_in->filename[0], &in))
 		goto err1;
-	}
 #endif
 
 	if (dhist_read_hdr(&d, AVGW_BUFSIZE, in)) {
@@ -191,7 +160,7 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	expected_size = sizeof(double) + ((MPI_Offset) 4 + 2 * (MPI_Offset) d.nfun) * sizeof(int);
+	expected_size = (MPI_Offset) dhist_header_size(d.nfun);
 	for (i = 0; i < d.nfun; i++)
 		expected_size += (MPI_Offset) d.ld[i] * sizeof(unsigned);
 	err = MPI_File_get_size(in, &file_size);
@@ -284,19 +253,11 @@ int main(int narg, char **argv)
 #endif
 	}
 #ifdef MPI
-	if (avgw_seek_shared(in, sizeof(double) + (4 + 2 * d.nfun) * sizeof(int)))
+	if (avgw_seek_shared(in, (MPI_Offset) dhist_header_size(d.nfun)))
 		goto err8;
 #endif
-	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		ns = d.nfun / nc;
-		r = d.nfun - ns * nc;
-		ns += (j < r);
-
-		blen = ns / nproc;
-		r = ns - blen * nproc;
-		bpos = cpos + blen * rank + (rank < r ? rank : r);
-		blen += (rank < r);
+		avgw_cycle_block(d.nfun, nc, j, nproc, rank, &ns, &bpos, &blen);
 
 		hlen = d.ld[bpos];
 		for (i = 1; i < blen; i++)
@@ -304,22 +265,8 @@ int main(int narg, char **argv)
 
 #ifdef MPI
 		err = MPI_File_read_ordered(in, d.hst, hlen, MPI_UNSIGNED, &status);
-		if (!err)
-			err = MPI_Get_count(&status, MPI_UNSIGNED, &nread);
-		if (!err && nread != hlen)
-			err = MPI_ERR_IO;
-		failed = err != MPI_SUCCESS;
-		if (err) {
-			set_mpi_error(err);
-			print_error("MPI_File_read_ordered:");
-		}
-		err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-		if (err) {
-			set_mpi_error(err);
-			print_error("MPI_Allreduce");
-			goto err8;
-		}
-		if (any_failed)
+		err = rism_mpi_check_count(err, &status, MPI_UNSIGNED, hlen);
+		if (rism_mpi_sync_error(err, MPI_COMM_WORLD, "MPI_File_read_ordered:"))
 			goto err8;
 #else
 		if (fread(d.hst, sizeof(unsigned), hlen, in) != hlen) {
@@ -359,7 +306,6 @@ int main(int narg, char **argv)
 #endif
 			cut[i].cur = cut[i].mem;
 		}
-		cpos += ns;
 	}
 
 	for (i = 0; i < s.n; i++) {
@@ -375,22 +321,13 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		ns = d.nfun / nc;
-		r = d.nfun - ns * nc;
-		ns += (j < r);
-
-		blen = ns / nproc;
-		r = ns - blen * nproc;
-		bpos = cpos + blen * rank + (rank < r ? rank : r);
-		blen += (rank < r);
+		avgw_cycle_block(d.nfun, nc, j, nproc, rank, &ns, &bpos, &blen);
 
 		for (i = 0; i < s.n; i++) {
 			if (avgw_write_ordered(s.f[i], W[i].npcut + bpos, blen, MPI_INT))
 				goto err8;
 		}
-		cpos += ns;
 	}
 #else
 	for (i = 0; i < s.n; i++) {
@@ -448,14 +385,11 @@ err8:
 		exitcode = EXIT_FAILURE;
 	}
 #ifdef MPI
-	failed = exitcode != EXIT_SUCCESS;
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	err = rism_mpi_sync_exitcode(&exitcode, MPI_COMM_WORLD);
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_Allreduce");
-		exitcode = EXIT_FAILURE;
-	} else if (any_failed)
-		exitcode = EXIT_FAILURE;
+	}
 #endif
 err7:
 	avgw_mtx_free(W);
@@ -465,20 +399,7 @@ err3:
 	dhist_free(&d);
 err2:
 #ifdef MPI
-	err = MPI_File_close(&in);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_close");
-		exitcode = EXIT_FAILURE;
-	}
-	failed = exitcode != EXIT_SUCCESS;
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-		exitcode = EXIT_FAILURE;
-	} else if (any_failed)
-		exitcode = EXIT_FAILURE;
+	rism_mpi_close_file(&in, &exitcode, MPI_COMM_WORLD);
 #else
 	if (fclose(in)) {
 		perror("fclose");

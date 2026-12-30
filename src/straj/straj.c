@@ -2,10 +2,13 @@
 #include <rism/lavg.h>
 #include <rism/error.h>
 #include <rism/utils.h>
+#include <rism/cli.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
 #include <limits.h>
+#include <errno.h>
 
 #include <argtable2.h>
 
@@ -41,7 +44,7 @@ int main(int narg, char **argv)
 		opt_out = arg_file1(NULL, NULL, "<output>", "Output file"),
 		end = arg_end(20),
 	};
-	int nerrors;
+	enum rism_cli_result cli_result;
 	lavg_t s;
 	float *x = NULL, *l;
 	ambtraj_t traj;
@@ -54,14 +57,10 @@ int main(int narg, char **argv)
 #ifdef MPI
 	MPI_File out;
 	MPI_Status status;
-	int err, any_frame, written;
+	int err, any_frame, opened;
 	MPI_Offset pos, blen;
 
-	MPI_Init(&narg, &argv);
-	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	MPI_Comm_size(MPI_COMM_WORLD, &nproc);
-	if (!rank)
-		printf("Run on %d processors\n", nproc);
+	rism_mpi_init(&narg, &argv, &rank, &nproc);
 #else
 	FILE *out;
 
@@ -80,22 +79,15 @@ int main(int narg, char **argv)
 	opt_fin->ival[0] = 0;
 	opt_step->ival[0] = 1;
 
-	nerrors = arg_parse(narg, argv, argtable);
-	if (opt_help->count > 0) {
-		printf("Usage: %s", argv[0]);
-		arg_print_syntax(stdout, argtable,"\n");
-		arg_print_glossary(stdout, argtable,"  %-20s %s\n");
+	cli_result = rism_cli_parse(narg, argv, argtable, opt_help, end, stdout,
+			"  %-20s %s\n");
+	if (cli_result == RISM_CLI_HELP) {
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
 	exitcode = EXIT_FAILURE;
-	/* If the parser returned any errors then display them and exit */
-	if (nerrors > 0) {
-		/* Display the error details contained in the arg_end struct.*/
-		arg_print_errors(stdout, end, argv[0]);
-		printf("Try '%s --help' for more information.\n", argv[0]);
+	if (cli_result == RISM_CLI_ERROR)
 		goto err1;
-	}
 	if (opt_natm->ival[0] < 1) {
 		printf("invalid value of option -a, --atoms=<natm>\n");
 		goto err1;
@@ -194,30 +186,27 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	pos = 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank;
+	pos = (MPI_Offset) lavg_header_size(s.nfun) + (MPI_Offset) s.nfun * sizeof(float) * rank;
 	blen = (MPI_Offset) nproc * s.nfun * sizeof(float);
-	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
+	err = rism_mpi_open_output(opt_out->filename[0], MPI_COMM_WORLD, &out, &opened);
 	if (err) {
 		set_mpi_error(err);
-		print_error("MPI_File_open");
+		print_error(opened ? "MPI_File_set_size" : "MPI_File_open");
 		abort_mpi_on_error();
 		goto err5;
 	}
-	err = MPI_File_set_size(out, 0);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_set_size");
-		abort_mpi_on_error();
-		goto err5;
-	}
-	/*  MPI_File_set_view(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank, MPI_FLOAT, MPI_FLOAT, "native", MPI_INFO_NULL);*/
 #else
 	out = fopen(opt_out->filename[0], "wb");
 	if (!out) {
 		perror("fopen");
 		goto err5;
 	}
-	if (fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET)) {
+	if (lavg_header_size(s.nfun) > LONG_MAX) {
+		errno = EOVERFLOW;
+		perror("fseek");
+		goto err6;
+	}
+	if (fseek(out, (long) lavg_header_size(s.nfun), SEEK_SET)) {
 		perror("fseek");
 		goto err6;
 	}
@@ -226,10 +215,7 @@ int main(int narg, char **argv)
 		lavg_update(x, l, &s);
 #ifdef MPI
 		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, &status);
-		if (!err)
-			err = MPI_Get_count(&status, MPI_FLOAT, &written);
-		if (!err && written != s.nfun)
-			err = MPI_ERR_IO;
+		err = rism_mpi_check_count(err, &status, MPI_FLOAT, s.nfun);
 		if (err) {
 			set_mpi_error(err);
 			print_error("lavg_writefrm");
@@ -288,7 +274,7 @@ err6:
 		abort_mpi_on_error();
 		exitcode = EXIT_FAILURE;
 	}
-	err = MPI_Allreduce(MPI_IN_PLACE, &exitcode, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	err = rism_mpi_sync_exitcode(&exitcode, MPI_COMM_WORLD);
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_Allreduce");
