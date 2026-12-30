@@ -1,30 +1,13 @@
 include ../config.mk
 
-SRC=$(wildcard *.c)
-OBJMPI = $(addprefix .o.mpi/,$(SRC:.c=.o))
-OBJSRL = $(addprefix .o.serial/,$(SRC:.c=.o))
-
 all:    serial mpi
 
 serial: awrism
 
 mpi:    awrism.MPI
 
-.o.serial/%.o:  %.c
-	$(CC) $(CFLAGS) -fopenmp -I ../../include -c -o $@ $<
-
-.o.mpi/%.o:     %.c
-	$(MPICC) -DMPI $(CFLAGS) $(MPICFLAGS) -fopenmp -I ../../include -c -o $@ $<
-
-$(OBJMPI):      | .o.mpi
-
-$(OBJSRL):      | .o.serial
-
-.o.mpi:
-	mkdir .o.mpi
-
-.o.serial:
-	mkdir .o.serial
+OBJECT_CFLAGS = -fopenmp
+include ../objects.mk
 
 awrism:  librism.a ../../lib/libcpocketfft.a $(OBJSRL)
 	$(CC) $(LFLAGS) -L../../lib $(OBJSRL) -lrism -largtable2 \

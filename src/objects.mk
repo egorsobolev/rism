@@ -3,10 +3,10 @@ OBJMPI = $(addprefix .o.mpi/,$(SRC:.c=.o))
 OBJSRL = $(addprefix .o.serial/,$(SRC:.c=.o))
 
 .o.serial/%.o: %.c
-	$(CC) $(CFLAGS) -I ../../include -c -o $@ $<
+	$(CC) $(CFLAGS) $(OBJECT_CFLAGS) -I ../../include -c -o $@ $<
 
 .o.mpi/%.o: %.c
-	$(MPICC) -DMPI $(CFLAGS) $(MPICFLAGS) -I ../../include -c -o $@ $<
+	$(MPICC) -DMPI $(CFLAGS) $(MPICFLAGS) $(OBJECT_CFLAGS) -I ../../include -c -o $@ $<
 
 $(OBJMPI): | .o.mpi
 
