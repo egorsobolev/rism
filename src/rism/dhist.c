@@ -13,6 +13,11 @@
 #include <mpi/mpi.h>
 #endif
 
+uint64_t dhist_header_size(int nfun)
+{
+	return sizeof(double) + ((uint64_t) 4 + (uint64_t) 2 * nfun) * sizeof(int);
+}
+
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
 	int m, i, total = 0;
@@ -248,7 +253,7 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 	if (d->nfun <= 0 || d->nfun > INT_MAX / 2)
 		err = MPI_ERR_IO;
 	else {
-		hdr_size = (MPI_Offset) sizeof(double) + ((MPI_Offset) 4 + 2 * (MPI_Offset) d->nfun) * (MPI_Offset) sizeof(int);
+		hdr_size = (MPI_Offset) dhist_header_size(d->nfun);
 		if (size < hdr_size)
 			err = MPI_ERR_IO;
 	}
@@ -327,7 +332,7 @@ int dhist_write_hist(dhist_t *d, MPI_File f)
 	if (err)
 		goto mpi_err2;
 
-	st += ((MPI_Offset) d->nfun - d->f0) * sizeof(int) + (MPI_Offset) d->hst0 * sizeof(unsigned);
+	st = (MPI_Offset) dhist_header_size(d->nfun) + (MPI_Offset) d->hst0 * sizeof(unsigned);
 	err = MPI_File_write_at_all(f, st, d->hst, d->hstn, MPI_UNSIGNED, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;

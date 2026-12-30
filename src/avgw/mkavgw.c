@@ -187,7 +187,7 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	expected_size = sizeof(double) + ((MPI_Offset) 4 + 2 * (MPI_Offset) d.nfun) * sizeof(int);
+	expected_size = (MPI_Offset) dhist_header_size(d.nfun);
 	for (i = 0; i < d.nfun; i++)
 		expected_size += (MPI_Offset) d.ld[i] * sizeof(unsigned);
 	err = MPI_File_get_size(in, &file_size);
@@ -280,7 +280,7 @@ int main(int narg, char **argv)
 #endif
 	}
 #ifdef MPI
-	if (avgw_seek_shared(in, sizeof(double) + (4 + 2 * d.nfun) * sizeof(int)))
+	if (avgw_seek_shared(in, (MPI_Offset) dhist_header_size(d.nfun)))
 		goto err8;
 #endif
 	cpos = 0;
