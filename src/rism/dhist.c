@@ -191,6 +191,23 @@ int dhist_write_hdr(dhist_t *d, FILE *f)
 }
 #endif
 
+static int dhist_buffer_length(const dhist_t *d, int n)
+{
+	int m, l, i;
+
+	if (n > d->nfun)
+		n = d->nfun;
+	m = 0;
+	for (i = 0; i < n; i++)
+		m += d->ld[i];
+	l = m;
+	for (; i < d->nfun; i++) {
+		m += d->ld[i] - d->ld[i - n];
+		if (m > l) l = m;
+	}
+	return l;
+}
+
 #ifdef MPI
 static int dhist_mpi_sync_error(int err)
 {
@@ -215,7 +232,7 @@ static int dhist_mpi_read_hdr_part(MPI_File f, void *buf, int count, MPI_Datatyp
 
 int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 {
-	int m, l, i, err;
+	int m, l, err;
 	MPI_Offset size, hdr_size;
 
 	err = MPI_File_get_size(f, &size);
@@ -251,16 +268,7 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 		return -1;
 	}
 
-	if (n > d->nfun)
-		n = d->nfun;
-	m = 0;
-	for (i = 0; i < n; i++)
-		m += d->ld[i];
-	l = m;
-	for (; i < d->nfun; i++) {
-		m += d->ld[i] - d->ld[i - n];
-		if (m > l) l = m;
-	}
+	l = dhist_buffer_length(d, n);
 
 	d->hst = (unsigned *) calloc(l, sizeof(unsigned));
 	if (dhist_mpi_sync_error(d->hst ? MPI_SUCCESS : MPI_ERR_NO_MEM)) {
@@ -273,7 +281,7 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 #else
 int dhist_read_hdr(dhist_t *d, int n, FILE *f)
 {
-	int m, l, i;
+	int m, l;
 	if (fread(&d->dr, sizeof(double), 1, f) != 1)
 		goto err1;
 	if (fread(&d->np, sizeof(int), 4, f) != 4)
@@ -289,16 +297,7 @@ int dhist_read_hdr(dhist_t *d, int n, FILE *f)
 		goto err1;
 	}
 
-	if (n > d->nfun)
-		n = d->nfun;
-	m = 0;
-	for (i = 0; i < n; i++)
-		m += d->ld[i];
-	l = m;
-	for (; i < d->nfun; i++) {
-		m += d->ld[i] - d->ld[i - n];
-		if (m > l) l = m;
-	}
+	l = dhist_buffer_length(d, n);
 
 	d->hst = (unsigned *) calloc(l, sizeof(unsigned));
 	if (!d->hst) {
