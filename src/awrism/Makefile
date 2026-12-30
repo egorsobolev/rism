@@ -25,13 +25,7 @@ librism.a:
 librism-mpi.a:
 	cd ../rism && make mpi
 
-../../lib/libcpocketfft.a:
-	{ \
-	cd ../../cpocketfft/src ; \
-	make ; \
-	cp libcpocketfft.a ../../lib ; \
-	cp fft.h ../../include ; \
-	}
+include ../cpocketfft.mk
 
 .PHONY: clean
 clean:
