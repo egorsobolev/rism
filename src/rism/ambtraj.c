@@ -19,6 +19,12 @@ int amb_open(const char *fname, int natm, int ewald, ambtraj_t *traj)
 	traj->title[i] = 0;
 	while (c != EOF && c != '\n')
 		c = fgetc(traj->f);
+	if (ferror(traj->f)) {
+		i = errno ? errno : EIO;
+		fclose(traj->f);
+		errno = i;
+		return -1;
+	}
 
 	i = 3 * natm;
 	n = i / 10;
