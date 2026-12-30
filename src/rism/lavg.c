@@ -38,13 +38,17 @@ void lavg_free(lavg_t *s)
 #ifdef MPI
 int lavg_writehdr(const lavg_t *s, MPI_File f)
 {
-	int n, err;
+	int n, err, written;
+	MPI_Status status;
 	n = 4 * s->nfun;
 
-
-	err = MPI_File_write_at(f, 0 , s, 3, MPI_INT, MPI_STATUS_IGNORE);
+	err = MPI_File_write_at(f, 0, s, 3, MPI_INT, &status);
+	if (!err) err = MPI_Get_count(&status, MPI_INT, &written);
+	if (!err && written != 3) err = MPI_ERR_IO;
 	if (err) goto mpi_err1;
-	err = MPI_File_write_at(f, 3 * sizeof(int), s->mn, n, MPI_DOUBLE, MPI_STATUS_IGNORE);
+	err = MPI_File_write_at(f, 3 * sizeof(int), s->mn, n, MPI_DOUBLE, &status);
+	if (!err) err = MPI_Get_count(&status, MPI_DOUBLE, &written);
+	if (!err && written != n) err = MPI_ERR_IO;
 	if (err) goto mpi_err1;
 
 	return 0;
