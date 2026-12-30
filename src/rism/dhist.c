@@ -29,12 +29,12 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 	d->hst0 = 0;
 	for (i = 0; i < d->f0; i++)
-		d->hst0 += (int) (s->mx[i] / dr + .5) - (int) (s->mn[i] / dr + .5) + 1;
+		d->hst0 += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
 
 	d->hstn = 0;
 	for (i = 0; i < d->fn; i++) {
-		d->lm[i] = (int) (s->mn[d->f0 + i] / dr + .5);
-		d->ld[i] = (int) (s->mx[d->f0 + i] / dr + .5) - d->lm[i] + 1;
+		d->lm[i] = (int) ((float) s->mn[d->f0 + i] / dr + .5);
+		d->ld[i] = (int) ((float) s->mx[d->f0 + i] / dr + .5) - d->lm[i] + 1;
 		d->hstn += d->ld[i];
 	}
 	d->hst = (unsigned *) calloc(d->hstn, sizeof(unsigned));
@@ -45,7 +45,7 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 	d->n = d->hst0 + d->hstn;
 	for (i = d->f0 + d->fn; i < d->nfun; i++)
-		d->n += (int) (s->mx[i] / dr + .5) - (int) (s->mn[i] / dr + .5) + 1;
+		d->n += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
 
 	return 0;
 }
