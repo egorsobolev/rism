@@ -187,6 +187,8 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 	if (err)
 		goto err1;
 
+	if (n > d->nfun)
+		n = d->nfun;
 	m = 0;
 	for (i = 0; i < n; i++)
 		m += d->ld[i];
@@ -228,6 +230,8 @@ int dhist_read_hdr(dhist_t *d, int n, FILE *f)
 		goto err1;
 	}
 
+	if (n > d->nfun)
+		n = d->nfun;
 	m = 0;
 	for (i = 0; i < n; i++)
 		m += d->ld[i];
