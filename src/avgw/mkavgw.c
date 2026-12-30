@@ -450,10 +450,6 @@ err8:
 	} else if (any_failed)
 		exitcode = EXIT_FAILURE;
 #endif
-	if (exitcode == EXIT_SUCCESS && !rank) {
-		toc = walltime();
-		printf("Time: %lg s\n", toc - tic);
-	}
 err7:
 	avgw_mtx_free(W);
 	avgw_outbuf_free(cut);
@@ -462,10 +458,30 @@ err3:
 	dhist_free(&d);
 err2:
 #ifdef MPI
-	MPI_File_close(&in);
+	err = MPI_File_close(&in);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_close");
+		exitcode = EXIT_FAILURE;
+	}
+	failed = exitcode != EXIT_SUCCESS;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		exitcode = EXIT_FAILURE;
+	} else if (any_failed)
+		exitcode = EXIT_FAILURE;
 #else
-	fclose(in);
+	if (fclose(in)) {
+		perror("fclose");
+		exitcode = EXIT_FAILURE;
+	}
 #endif
+	if (exitcode == EXIT_SUCCESS && !rank) {
+		toc = walltime();
+		printf("Time: %lg s\n", toc - tic);
+	}
  err1:
 #ifdef MPI
 	MPI_Finalize();
