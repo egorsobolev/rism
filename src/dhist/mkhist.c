@@ -40,7 +40,7 @@ int main(int narg, char **argv)
 	int rank, nproc;
 
 #ifdef MPI
-	int err;
+	int err, failed, any_failed;
 	MPI_File in, out;
 
 	MPI_Init(&narg, &argv);
@@ -107,10 +107,24 @@ int main(int narg, char **argv)
 		goto err3;
 	}
 /*  printf("dhist created\n");*/
+#ifdef MPI
+	failed = dhist_process_l(&d, s.nfrm, in) != 0;
+	if (failed)
+		print_error("dhist_process_l");
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		goto err5;
+	}
+	if (any_failed)
+		goto err5;
+#else
 	if (dhist_process_l(&d, s.nfrm, in)) {
 		print_error("dhist_process_l");
-		goto err3;
+		goto err5;
 	}
+#endif
 /*  printf("processed\n");*/
 #ifdef MPI
 	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);

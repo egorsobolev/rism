@@ -84,7 +84,8 @@ int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 {
 	float *l;
 	MPI_Offset st;
-	int i, err;
+	MPI_Status status;
+	int i, err, read;
 
 	l = (float *) calloc(d->fn, sizeof(float));
 	if (!l)
@@ -92,7 +93,11 @@ int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 
 	st = 3 * sizeof(int) + (MPI_Offset) 4 * d->nfun * sizeof(double) + (MPI_Offset) d->f0 * sizeof(float);
 	for (i = 0; i < nfrm; i++) {
-		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, MPI_STATUS_IGNORE);
+		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, &status);
+		if (!err)
+			err = MPI_Get_count(&status, MPI_FLOAT, &read);
+		if (!err && read != d->fn)
+			err = MPI_ERR_IO;
 		if (err)
 			goto err2;
 		dhist_update(l, d);
