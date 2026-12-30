@@ -100,6 +100,10 @@ int amb_ignore(ambtraj_t *traj, int nskip)
 					i++;
 			} while (i < traj->nline && (c = fgetc(traj->f)) != EOF);
 			if (i < traj->nline) {
+				if (!ferror(traj->f))
+					errno = EINVAL;
+				else if (!errno)
+					errno = EIO;
 				traj->err = errno;
 				return -1;
 			}
