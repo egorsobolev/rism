@@ -88,25 +88,32 @@ int avgw_write_hdr(avgw_mtx_t *W, MPI_File f)
 	static int len[] = {1, 1, 1};
 	static MPI_Aint disp[] = {offsetof(avgw_mtx_t, np), offsetof(avgw_mtx_t, dr), offsetof(avgw_mtx_t, nfun)};
 	MPI_Datatype hdrtype;
-	int err;
+	MPI_Status status;
+	int err, nwritten;
 
 	err = MPI_Type_create_struct(3, len, disp, tp, &hdrtype);
 	if (err)
 		goto err1;
 	err = MPI_Type_commit(&hdrtype);
 	if (err)
-		goto err1;
+		goto err2;
 	err = MPI_File_seek(f, 0, MPI_SEEK_SET);
 	if (err)
-		goto err1;
-	err = MPI_File_write(f, W, 1, hdrtype, MPI_STATUS_IGNORE);
+		goto err2;
+	err = MPI_File_write(f, W, 1, hdrtype, &status);
+	if (!err)
+		err = MPI_Get_count(&status, hdrtype, &nwritten);
+	if (!err && nwritten != 1)
+		err = MPI_ERR_IO;
 	if (err)
-		goto err1;
+		goto err2;
 	err = MPI_Type_free(&hdrtype);
 	if (err)
 		goto err1;
 	return 0;
 
+ err2:
+	MPI_Type_free(&hdrtype);
  err1:
 	set_mpi_error(err);
 	return -1;

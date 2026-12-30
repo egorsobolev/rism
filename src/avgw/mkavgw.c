@@ -382,12 +382,29 @@ int main(int narg, char **argv)
 	}
 #endif
 
+#ifdef MPI
+	failed = 0;
+#endif
 	for (i = rank; i < s.n; i += nproc) {
 		if (avgw_write_hdr(&W[i], s.f[i])) {
 			print_error("avgw_write_hdr:");
+#ifdef MPI
+			failed = 1;
+#else
 			goto err8;
+#endif
 		}
 	}
+#ifdef MPI
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		goto err8;
+	}
+	if (any_failed)
+		goto err8;
+#endif
 
 	/*
 	for (i = 0; i < s.n; i++) {
