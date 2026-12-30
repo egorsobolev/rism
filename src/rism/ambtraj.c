@@ -1,7 +1,10 @@
 #include <rism/ambtraj.h>
 
 #include <errno.h>
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 int amb_open(const char *fname, int natm, int ewald, ambtraj_t *traj)
 {
@@ -41,32 +44,53 @@ int amb_open(const char *fname, int natm, int ewald, ambtraj_t *traj)
 
 	return 0;
 }
+static int read_values(FILE *f, float *x, int n)
+{
+	char line[83], field[9], *end;
+	size_t len;
+	int i;
+
+	if (!fgets(line, sizeof(line), f))
+		return ferror(f) ? -1 : 0;
+	len = strlen(line);
+	if (len && line[len - 1] == '\n')
+		len--;
+	if (len && line[len - 1] == '\r')
+		len--;
+	if (len != (size_t) n * 8)
+		return -1;
+	for (i = 0; i < n; i++) {
+		memcpy(field, line + 8 * i, 8);
+		field[8] = '\0';
+		x[i] = strtof(field, &end);
+		if (end == field)
+			return -1;
+		while (isspace((unsigned char) *end))
+			end++;
+		if (*end)
+			return -1;
+	}
+	return 1;
+}
+
 int amb_read(ambtraj_t *traj, float *x)
 {
-	int n, i;
-	float a, b, c;
+	int n, i, count, result;
+	float box[3];
 	if (traj->err)
 		return -1;
 
 	n = 3 * traj->natm;
-
-	i = fscanf(traj->f, "%f", x);
-	if (i != 1) {
-		if (i == EOF && feof(traj->f) && !ferror(traj->f))
+	for (i = 0; i < n; i += count) {
+		count = n - i < 10 ? n - i : 10;
+		result = read_values(traj->f, x + i, count);
+		if (result == 0 && i == 0 && !ferror(traj->f))
 			return 0;
+		if (result != 1)
+			goto read_error;
+	}
+	if (traj->ewald && read_values(traj->f, box, 3) != 1)
 		goto read_error;
-	}
-	for (i = 1; i < n; i++) {
-		if (fscanf(traj->f, "%f", x + i) != 1)
-			goto read_error;
-	}
-	if (traj->ewald) {
-		if (fscanf(traj->f, "%f%f%f", &a, &b, &c) != 3)
-			goto read_error;
-	}
-	i = fgetc(traj->f);
-	while (i != EOF && i != '\n')
-		i = fgetc(traj->f);
 	if (ferror(traj->f))
 		goto read_error;
 	traj->frm++;
