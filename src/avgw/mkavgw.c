@@ -3,6 +3,7 @@
 #include <rism/interp.h>
 #include <rism/error.h>
 #include <rism/utils.h>
+#include <rism/cli.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -116,7 +117,7 @@ int main(int narg, char **argv)
 		opt_out = arg_file1(NULL, NULL, "<aw-file>", "output aw-files prefix"),
 		end = arg_end(20),
 	};
-	int nerrors;
+	enum rism_cli_result cli_result;
 	double tic, toc;
 	int exitcode;
 	avgw_shapes_t s;
@@ -158,22 +159,15 @@ int main(int narg, char **argv)
 		goto err1;
 	}
 
-	nerrors = arg_parse(narg, argv, argtable);
-	if (opt_help->count > 0) {
-		printf("Usage: %s", argv[0]);
-		arg_print_syntax(stdout, argtable,"\n");
-		arg_print_glossary(stdout, argtable,"  %-26s %s\n");
+	cli_result = rism_cli_parse(narg, argv, argtable, opt_help, end, stderr,
+			"  %-26s %s\n");
+	if (cli_result == RISM_CLI_HELP) {
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
 	exitcode = EXIT_FAILURE;
-	/* If the parser returned any errors then display them and exit */
-	if (nerrors > 0) {
-		/* Display the error details contained in the arg_end struct.*/
-		arg_print_errors(stderr, end, argv[0]);
-		fprintf(stderr, "Try '%s --help' for more information.\n", argv[0]);
+	if (cli_result == RISM_CLI_ERROR)
 		goto err1;
-	}
 
 #ifdef MPI
 	err = MPI_File_open(MPI_COMM_WORLD, opt_in->filename[0], MPI_MODE_RDONLY , MPI_INFO_NULL, &in);

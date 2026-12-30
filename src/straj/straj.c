@@ -2,6 +2,7 @@
 #include <rism/lavg.h>
 #include <rism/error.h>
 #include <rism/utils.h>
+#include <rism/cli.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -41,7 +42,7 @@ int main(int narg, char **argv)
 		opt_out = arg_file1(NULL, NULL, "<output>", "Output file"),
 		end = arg_end(20),
 	};
-	int nerrors;
+	enum rism_cli_result cli_result;
 	lavg_t s;
 	float *x = NULL, *l;
 	ambtraj_t traj;
@@ -80,22 +81,15 @@ int main(int narg, char **argv)
 	opt_fin->ival[0] = 0;
 	opt_step->ival[0] = 1;
 
-	nerrors = arg_parse(narg, argv, argtable);
-	if (opt_help->count > 0) {
-		printf("Usage: %s", argv[0]);
-		arg_print_syntax(stdout, argtable,"\n");
-		arg_print_glossary(stdout, argtable,"  %-20s %s\n");
+	cli_result = rism_cli_parse(narg, argv, argtable, opt_help, end, stdout,
+			"  %-20s %s\n");
+	if (cli_result == RISM_CLI_HELP) {
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
 	exitcode = EXIT_FAILURE;
-	/* If the parser returned any errors then display them and exit */
-	if (nerrors > 0) {
-		/* Display the error details contained in the arg_end struct.*/
-		arg_print_errors(stdout, end, argv[0]);
-		printf("Try '%s --help' for more information.\n", argv[0]);
+	if (cli_result == RISM_CLI_ERROR)
 		goto err1;
-	}
 	if (opt_natm->ival[0] < 1) {
 		printf("invalid value of option -a, --atoms=<natm>\n");
 		goto err1;
