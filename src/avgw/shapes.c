@@ -9,23 +9,29 @@
 #include <string.h>
 #include <math.h>
 #include <float.h>
+#include <limits.h>
+#include <errno.h>
 
 int avgw_shape_parse(const grid_t *g, const char *shape, gridparam_t *p)
 {
 	const char *b;
 	char *e;
-	double dt;
+	long np;
 	b = shape;
 	p->np = g->ngrid;
 	p->dr = g->dr;
 	p->trun = strtod(b, &e);
-	if (e == b)
+	if (e == b || p->trun < 0.0 || p->trun > 1.0)
 		return -1;
 	if (*e == ':') {
 		b = e + 1;
-		p->np = strtoul(b, &e, 10);
-		if (e == b)
-			p->np = g->ngrid;
+		errno = 0;
+		np = strtol(b, &e, 10);
+		if (e != b) {
+			if (errno == ERANGE || np <= 0 || np > INT_MAX)
+				return -1;
+			p->np = np;
+		}
 	}
 	if (*e == ':') {
 		b = e + 1;
@@ -34,6 +40,8 @@ int avgw_shape_parse(const grid_t *g, const char *shape, gridparam_t *p)
 			p->dr = g->dr;
 	}
 	if (*e)
+		return -1;
+	if (p->dr <= 0.0)
 		return -1;
 
 	p->l = p->dr * p->np;
