@@ -233,7 +233,7 @@ void avgw_itail(const grid_t *g, const avgw_func_t *f, const avgw_shapes_t *s, a
 				c[j].Icut = I1;
 				c[j].nz = f->nz - nz;
 				I1 -= fabs(w0 * w1 / (w0 - w1));
-				lcut = g->dk * (i + w0 / fabs(w0 - w1));
+				lcut = g->dk * (i + w0 / (w0 - w1));
 			}
 			I1 += fabs(w0);
 			w1 = w0;
