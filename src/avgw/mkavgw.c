@@ -76,7 +76,7 @@ int main(int narg, char **argv)
 	int nproc, rank;
 
 #ifdef MPI
-	int err;
+	int err, failed, any_failed;
 	MPI_File in;
 
 	MPI_Init(&narg, &argv);
@@ -351,12 +351,26 @@ int main(int narg, char **argv)
 		}
 	}
 	*/
-	toc = walltime();
-	if (!rank)
-		printf("Time: %lg s\n", toc - tic);
 	exitcode = EXIT_SUCCESS;
 err8:
-	avgw_shapes_close(s.n, s.f);
+	if (avgw_shapes_close(s.n, s.f)) {
+		print_error("avgw_shapes_close");
+		exitcode = EXIT_FAILURE;
+	}
+#ifdef MPI
+	failed = exitcode != EXIT_SUCCESS;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		exitcode = EXIT_FAILURE;
+	} else if (any_failed)
+		exitcode = EXIT_FAILURE;
+#endif
+	if (exitcode == EXIT_SUCCESS && !rank) {
+		toc = walltime();
+		printf("Time: %lg s\n", toc - tic);
+	}
 err7:
 	avgw_mtx_free(W);
 err6:
