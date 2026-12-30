@@ -61,6 +61,8 @@ int amb_read(ambtraj_t *traj, float *x)
 	i = fgetc(traj->f);
 	while (i != EOF && i != '\n')
 		i = fgetc(traj->f);
+	if (ferror(traj->f))
+		goto read_error;
 	traj->frm++;
 	return 1;
 read_error:
