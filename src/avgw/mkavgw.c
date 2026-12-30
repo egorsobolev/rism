@@ -23,15 +23,14 @@
 #include "avgw.h"
 
 #ifdef MPI
-static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
+static int avgw_sync_mpi_error(int err, const char *operation)
 {
-	int err, failed, any_failed;
+	int failed, any_failed;
 
-	err = MPI_File_seek_shared(f, offset, MPI_SEEK_SET);
 	failed = err != MPI_SUCCESS;
 	if (failed) {
 		set_mpi_error(err);
-		print_error("MPI_File_seek_shared");
+		print_error(operation);
 	}
 	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
 	if (err != MPI_SUCCESS) {
@@ -42,25 +41,22 @@ static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
 	return any_failed ? -1 : 0;
 }
 
+static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
+{
+	int err;
+
+	err = MPI_File_seek_shared(f, offset, MPI_SEEK_SET);
+	return avgw_sync_mpi_error(err, "MPI_File_seek_shared");
+}
+
 static int avgw_write_ordered(MPI_File f, const void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
-	int err, failed, any_failed;
+	int err;
 
 	err = MPI_File_write_ordered(f, buf, count, type, &status);
 	err = rism_mpi_check_count(err, &status, type, count);
-	failed = err != MPI_SUCCESS;
-	if (failed) {
-		set_mpi_error(err);
-		print_error("MPI_File_write_ordered");
-	}
-	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (err != MPI_SUCCESS) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-		return -1;
-	}
-	return any_failed ? -1 : 0;
+	return avgw_sync_mpi_error(err, "MPI_File_write_ordered");
 }
 #endif
 
