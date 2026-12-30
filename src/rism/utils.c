@@ -28,4 +28,15 @@ int rism_mpi_sync_exitcode(int *exitcode, MPI_Comm comm)
 		*exitcode = EXIT_FAILURE;
 	return err;
 }
+
+int rism_mpi_check_count(int err, MPI_Status *status, MPI_Datatype type, int expected)
+{
+	int count;
+
+	if (err == MPI_SUCCESS)
+		err = MPI_Get_count(status, type, &count);
+	if (err == MPI_SUCCESS && count != expected)
+		err = MPI_ERR_IO;
+	return err;
+}
 #endif

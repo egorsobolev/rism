@@ -11,6 +11,9 @@ walltime_t walltime();
 
 /* Collective: returns the MPI status and sets exitcode to failure on error. */
 int rism_mpi_sync_exitcode(int *exitcode, MPI_Comm comm);
+
+/* Return the original MPI error, or MPI_ERR_IO for an incomplete transfer. */
+int rism_mpi_check_count(int err, MPI_Status *status, MPI_Datatype type, int expected);
 #endif
 
 #endif //__RISM_UTILS_H

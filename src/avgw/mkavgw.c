@@ -43,13 +43,10 @@ static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
 static int avgw_write_ordered(MPI_File f, const void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
-	int err, nwritten, failed, any_failed;
+	int err, failed, any_failed;
 
 	err = MPI_File_write_ordered(f, buf, count, type, &status);
-	if (err == MPI_SUCCESS)
-		err = MPI_Get_count(&status, type, &nwritten);
-	if (err == MPI_SUCCESS && nwritten != count)
-		err = MPI_ERR_IO;
+	err = rism_mpi_check_count(err, &status, type, count);
 	failed = err != MPI_SUCCESS;
 	if (failed) {
 		set_mpi_error(err);
@@ -136,7 +133,7 @@ int main(int narg, char **argv)
 	int nproc, rank;
 
 #ifdef MPI
-	int err, failed, any_failed, nread;
+	int err, failed, any_failed;
 	MPI_File in;
 	MPI_Status status;
 	MPI_Offset file_size, expected_size;
@@ -312,10 +309,7 @@ int main(int narg, char **argv)
 
 #ifdef MPI
 		err = MPI_File_read_ordered(in, d.hst, hlen, MPI_UNSIGNED, &status);
-		if (!err)
-			err = MPI_Get_count(&status, MPI_UNSIGNED, &nread);
-		if (!err && nread != hlen)
-			err = MPI_ERR_IO;
+		err = rism_mpi_check_count(err, &status, MPI_UNSIGNED, hlen);
 		failed = err != MPI_SUCCESS;
 		if (err) {
 			set_mpi_error(err);

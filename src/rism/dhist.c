@@ -1,6 +1,7 @@
 #include <rism/dhist.h>
 #include <rism/lavg.h>
 #include <rism/error.h>
+#include <rism/utils.h>
 
 #include <stdlib.h>
 #include <memory.h>
@@ -107,7 +108,7 @@ int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 	float *l;
 	MPI_Offset st;
 	MPI_Status status;
-	int i, err, read;
+	int i, err;
 
 	l = (float *) calloc(d->fn, sizeof(float));
 	if (!l)
@@ -116,10 +117,7 @@ int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 	st = 3 * sizeof(int) + (MPI_Offset) 4 * d->nfun * sizeof(double) + (MPI_Offset) d->f0 * sizeof(float);
 	for (i = 0; i < nfrm; i++) {
 		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, &status);
-		if (!err)
-			err = MPI_Get_count(&status, MPI_FLOAT, &read);
-		if (!err && read != d->fn)
-			err = MPI_ERR_IO;
+		err = rism_mpi_check_count(err, &status, MPI_FLOAT, d->fn);
 		if (err)
 			goto err2;
 		dhist_update(l, d);
@@ -209,12 +207,9 @@ static int dhist_mpi_sync_error(int err)
 static int dhist_mpi_read_hdr_part(MPI_File f, void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
-	int err, nread;
+	int err;
 	err = MPI_File_read_all(f, buf, count, type, &status);
-	if (err == MPI_SUCCESS)
-		err = MPI_Get_count(&status, type, &nread);
-	if (err == MPI_SUCCESS && nread != count)
-		err = MPI_ERR_IO;
+	err = rism_mpi_check_count(err, &status, type, count);
 	return dhist_mpi_sync_error(err);
 }
 
