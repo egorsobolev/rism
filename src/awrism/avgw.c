@@ -79,71 +79,43 @@ void avgw_del(avgw_t *w)
 #define max(a, b) ((a) > (b) ? a : b)
 #define min(a, b) ((a) < (b) ? a : b)
 
+/* Keep the loop and OpenMP barriers identical for both precisions; the
+ * reduced-grid variant selects its own lengths and coefficient indices. */
+#define AVGW_MUL_BODY(TYPE, LENGTH, INDEX) \
+	int np, s, i0, n, u, v, j, i, l, k, incu; \
+	TYPE a; \
+	incu = ngrid * natv; \
+	np = incu * natu; \
+	_Pragma("omp for") \
+	for (i = 0; i < np; i++) \
+		r[i] = x[i]; \
+	_Pragma("omp for") \
+	for (u = 0; u < natu; u++) { \
+		for (j = 0; j < natu; j++) { \
+			if (u == j) continue; \
+			s = max(j, u); \
+			s = s * (s - 1) / 2 + min(j, u); \
+			i0 = w->i[s]; \
+			n = (LENGTH); \
+			for (v = 0; v < natv; v++) { \
+				l = u * incu + v * ngrid; \
+				k = j * incu + v * ngrid; \
+				for (i = 0; i < n; i++) { \
+					a = (TYPE) w->s[(INDEX)]; \
+					r[l+i] += a * x[k+i]; \
+				} \
+			} \
+		} \
+	}
+
 void avgw_mul_dbl(const avgw_t *w, int ngrid, int natv, int natu, const double *x, double *r)
 {
-	int np, s, i0, n, u, v, j, i, l, k, incu;
-	double a;
-
-	incu = ngrid * natv;
-	np = incu * natu;
-
-
-	#pragma omp for
-	for (i = 0; i < np; i++)
-		r[i] = x[i];
-	#pragma omp for
-	for (u = 0; u < natu; u++) {
-		for (j = 0; j < natu; j++) {
-			if (u == j) continue;
-			s = max(j, u);
-			s = s * (s - 1) / 2 + min(j, u);
-
-			i0 = w->i[s];
-			n = w->n[s];
-
-			for (v = 0; v < natv; v++) {
-				l = u * incu + v * ngrid;
-				k = j * incu + v * ngrid;
-				for (i = 0; i < n; i++) {
-					a = (double) w->s[i0 + i];
-					r[l+i] += a * x[k+i];
-				}
-			}
-
-		}
-	}
+	AVGW_MUL_BODY(double, w->n[s], i0 + i)
 }
 
 void avgw_mul_flt(const avgw_t *w, int incw, int ngrid, int natv, int natu, const float *x, float *r)
 {
-	int np, s, i0, n, u, v, j, i, l, k, incu;
-	float a;
-
-	incu = ngrid * natv;
-	np = incu * natu;
-
-	#pragma omp for
-	for (i = 0; i < np; i++)
-		r[i] = x[i];
-	#pragma omp for
-	for (u = 0; u < natu; u++) {
-		for (j = 0; j < natu; j++) {
-			if (u == j) continue;
-			s = max(j, u);
-			s = s * (s - 1) / 2 + min(j, u);
-
-			i0 = w->i[s] - 1;
-			n = w->nj[s];
-
-			for (v = 0; v < natv; v++) {
-				l = u * incu + v * ngrid;
-				k = j * incu + v * ngrid;
-				for (i = 0; i < n; i++) {
-					a = w->s[i0 + incw * (i + 1)];
-					r[l+i] += a * x[k+i];
-				}
-			}
-
-		}
-	}
+	AVGW_MUL_BODY(float, w->nj[s], i0 - 1 + incw * (i + 1))
 }
+
+#undef AVGW_MUL_BODY
