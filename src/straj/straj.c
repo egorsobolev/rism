@@ -163,7 +163,7 @@ int main(int narg, char **argv)
 	}
 	fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET);
 #endif
-	while (!feof(traj.f) && (fn <= 0 || traj.frm < fn)) {
+	while (!feof(traj.f) && (fn <= 0 || traj.frm <= fn)) {
 		lavg_update(x, l, &s);
 #ifdef MPI
 		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, MPI_STATUS_IGNORE);
@@ -179,7 +179,9 @@ int main(int narg, char **argv)
 			goto err6;
 		}
 #endif
-		if (!feof(traj.f) && (fn <= 0 || (traj.frm + nskip + 1) < fn)) {
+		if (fn > 0 && nskip >= fn - traj.frm)
+			break;
+		if (!feof(traj.f)) {
 			if (amb_ignore(&traj, nskip) == -1) {
 				perror("amb_ignore");
 				goto err6;
