@@ -12,20 +12,27 @@
 #include <mpi/mpi.h>
 #endif
 
+static int lavg_alloc_stats(lavg_t *s)
+{
+	s->mn = (double *) calloc(4 * s->nfun, sizeof(double));
+	if (!s->mn)
+		return -1;
+	s->mx = s->mn + s->nfun;
+	s->mean = s->mx + s->nfun;
+	s->std = s->mean + s->nfun;
+	return 0;
+}
+
 int lavg_init(int natm, lavg_t *s)
 {
 	int i;
 	s->natm = natm;
 	s->nfun = natm * (natm - 1) / 2;
 	s->nfrm = 0;
-	s->mn = (double *) calloc(4 * s->nfun, sizeof(double));
-	if (!s->mn) {
+	if (lavg_alloc_stats(s)) {
 		set_std_error();
 		return -1;
 	}
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 	for (i = 0; i < s->nfun; i++)
 		s->mn[i] = DBL_MAX;
 	return 0;
@@ -83,12 +90,8 @@ int lavg_readhdr(lavg_t *s, MPI_File f)
 		goto mpi_err1;
 
 	n = 4 * s->nfun;
-	s->mn = (double *) calloc(n, sizeof(double));
-	if (!s->mn)
+	if (lavg_alloc_stats(s))
 		return -1;
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 
 	err = MPI_File_read_all(f, s->mn, n, MPI_DOUBLE, MPI_STATUS_IGNORE);
 	if (err)
@@ -106,12 +109,8 @@ int lavg_readhdr(lavg_t *s, FILE *f)
 	if (fread(s, sizeof(int), 3, f) != 3)
 		return -1;
 	n = 4 * s->nfun;
-	s->mn = (double *) calloc(n, sizeof(double));
-	if (!s->mn)
+	if (lavg_alloc_stats(s))
 		return -1;
-	s->mx = s->mn + s->nfun;
-	s->mean = s->mx + s->nfun;
-	s->std = s->mean + s->nfun;
 	if (fread(s->mn, sizeof(double), n, f) != n)
 		return -1;
 	return 0;
