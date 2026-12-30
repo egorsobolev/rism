@@ -112,10 +112,26 @@ int main(int narg, char **argv)
 		goto err2;
 	}
 /*  printf("header read\n");*/
+#ifdef MPI
+	failed = dhist_init(opt_np->ival[0], opt_dr->dval[0], &s, nproc, rank, &d) != 0;
+	if (failed)
+		perror("dhist_init");
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err || any_failed) {
+		if (err) {
+			set_mpi_error(err);
+			print_error("MPI_Allreduce");
+		}
+		if (!failed)
+			dhist_free(&d);
+		goto err3;
+	}
+#else
 	if (dhist_init(opt_np->ival[0], opt_dr->dval[0], &s, nproc, rank, &d)) {
 		perror("dhist_init");
 		goto err3;
 	}
+#endif
 /*  printf("dhist created\n");*/
 #ifdef MPI
 	failed = dhist_process_l(&d, s.nfrm, in) != 0;
@@ -152,11 +168,28 @@ int main(int narg, char **argv)
 		goto err5;
 	}
 #endif
+#ifdef MPI
+	failed = 0;
+	if (!rank) {
+		failed = dhist_write_hdr(&d, out) != 0;
+		if (failed)
+			print_error("dhist_write_hdr");
+	}
+	err = MPI_Bcast(&failed, 1, MPI_INT, 0, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Bcast");
+		goto err6;
+	}
+	if (failed)
+		goto err6;
+#else
 	if (!rank)
 		if (dhist_write_hdr(&d, out)) {
 			print_error("dhist_write_hdr");
 			goto err6;
 		}
+#endif
 	if (dhist_write_hist(&d, out)) {
 		print_error("dhist_write_hist");
 		goto err6;
