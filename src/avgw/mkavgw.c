@@ -76,8 +76,10 @@ int main(int narg, char **argv)
 	int nproc, rank;
 
 #ifdef MPI
-	int err, failed, any_failed;
+	int err, failed, any_failed, nread;
 	MPI_File in;
+	MPI_Status status;
+	MPI_Offset file_size, expected_size;
 
 	MPI_Init(&narg, &argv);
 	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
@@ -142,6 +144,28 @@ int main(int narg, char **argv)
 			fprintf(stderr, "Number of processes (%d) exceeds number of histogram functions (%d)\n", nproc, d.nfun);
 		goto err3;
 	}
+
+#ifdef MPI
+	expected_size = sizeof(double) + ((MPI_Offset) 4 + 2 * (MPI_Offset) d.nfun) * sizeof(int);
+	for (i = 0; i < d.nfun; i++)
+		expected_size += (MPI_Offset) d.ld[i] * sizeof(unsigned);
+	err = MPI_File_get_size(in, &file_size);
+	failed = err != MPI_SUCCESS || file_size < expected_size;
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_get_size");
+	} else if (file_size < expected_size) {
+		fprintf(stderr, "Histogram file is truncated\n");
+	}
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		goto err3;
+	}
+	if (any_failed)
+		goto err3;
+#endif
 
 	if (grid_init(d.np, d.dr, &g)) {
 		perror("grid_init");
@@ -230,12 +254,24 @@ int main(int narg, char **argv)
 			hlen += d.ld[bpos + i];
 
 #ifdef MPI
-		err = MPI_File_read_ordered(in, d.hst, hlen, MPI_UNSIGNED, MPI_STATUS_IGNORE);
+		err = MPI_File_read_ordered(in, d.hst, hlen, MPI_UNSIGNED, &status);
+		if (!err)
+			err = MPI_Get_count(&status, MPI_UNSIGNED, &nread);
+		if (!err && nread != hlen)
+			err = MPI_ERR_IO;
+		failed = err != MPI_SUCCESS;
 		if (err) {
 			set_mpi_error(err);
 			print_error("MPI_File_read_ordered:");
+		}
+		err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+		if (err) {
+			set_mpi_error(err);
+			print_error("MPI_Allreduce");
 			goto err8;
 		}
+		if (any_failed)
+			goto err8;
 #else
 		if (fread(d.hst, sizeof(unsigned), hlen, in) != hlen) {
 			perror("fread");
