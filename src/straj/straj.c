@@ -99,6 +99,11 @@ int main(int narg, char **argv)
 		printf("invalid value of option -a, --atoms=<natm>\n");
 		goto err1;
 	}
+	if ((long long) opt_natm->ival[0] * (opt_natm->ival[0] - 1) > INT_MAX / 2) {
+		if (!rank)
+			printf("number of atoms exceeds supported range\n");
+		goto err1;
+	}
 	if (opt_beg->ival[0] < 1) {
 		printf("invalid value of option -b, --start=<f0>\n");
 		goto err1;
