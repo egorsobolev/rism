@@ -199,6 +199,7 @@ int main(int narg, char **argv)
 		if (err) {
 			set_mpi_error(err);
 			print_error("lavg_writefrm");
+			abort_mpi_on_error();
 			goto err6;
 		}
 		pos += blen;
