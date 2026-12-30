@@ -39,7 +39,11 @@ int avgw_mtx_init(int n, gridparam_t *p, int nfun, avgw_mtx_t *W)
 	int i, *m;
 	size_t nb;
 	nb = sizeof(float) + 2 * sizeof(int);
-	m = (int *) malloc(nfun * n * nb);
+	if (n <= 0 || nfun <= 0 || (size_t) nfun > SIZE_MAX / nb / (size_t) n) {
+		errno = ERANGE;
+		return -1;
+	}
+	m = (int *) malloc((size_t) nfun * (size_t) n * nb);
 	if (!m)
 		return -1;
 	for (i = 0; i < n; i++) {
