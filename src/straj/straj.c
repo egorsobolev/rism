@@ -54,7 +54,7 @@ int main(int narg, char **argv)
 #ifdef MPI
 	MPI_File out;
 	int err, any_frame;
-	long pos, blen;
+	MPI_Offset pos, blen;
 
 	MPI_Init(&narg, &argv);
 	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
@@ -194,7 +194,7 @@ int main(int narg, char **argv)
 
 #ifdef MPI
 	pos = 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank;
-	blen = nproc * s.nfun * sizeof(float);
+	blen = (MPI_Offset) nproc * s.nfun * sizeof(float);
 	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
 	if (err) {
 		set_mpi_error(err);
