@@ -3,6 +3,7 @@
 #include <time.h>
 #ifdef MPI
 #include <stdlib.h>
+#include <stdio.h>
 #endif
 
 walltime_t walltime()
@@ -18,6 +19,15 @@ walltime_t walltime()
 }
 
 #ifdef MPI
+void rism_mpi_init(int *argc, char ***argv, int *rank, int *nproc)
+{
+	MPI_Init(argc, argv);
+	MPI_Comm_rank(MPI_COMM_WORLD, rank);
+	MPI_Comm_size(MPI_COMM_WORLD, nproc);
+	if (!*rank)
+		printf("Run on %d processors\n", *nproc);
+}
+
 int rism_mpi_sync_exitcode(int *exitcode, MPI_Comm comm)
 {
 	int failed, any_failed, err;

@@ -45,11 +45,7 @@ int main(int narg, char **argv)
 	int err, failed, any_failed;
 	MPI_File in, out;
 
-	MPI_Init(&narg, &argv);
-	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	MPI_Comm_size(MPI_COMM_WORLD, &nproc);
-	if (!rank)
-		printf("Run on %d processors\n", nproc);
+	rism_mpi_init(&narg, &argv, &rank, &nproc);
 #else
 	FILE *in, *out;
 

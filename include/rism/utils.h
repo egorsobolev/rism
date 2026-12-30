@@ -9,6 +9,9 @@ walltime_t walltime();
 #ifdef MPI
 #include <mpi.h>
 
+/* Initialize MPI and report the number of processes on rank zero. */
+void rism_mpi_init(int *argc, char ***argv, int *rank, int *nproc);
+
 /* Collective: returns the MPI status and sets exitcode to failure on error. */
 int rism_mpi_sync_exitcode(int *exitcode, MPI_Comm comm);
 
