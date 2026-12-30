@@ -205,7 +205,7 @@ int main(int narg, char **argv)
 			fprintf(stderr, "%s: invalid value of option ", argv[0]);
 			arg_print_option(stderr, "s", "shape", "<tr>:<np>:<dr>", "\n");
 			fprintf(stderr, "Try '%s --help' for more information.\n", argv[0]);
-			goto err4;
+			goto err3;
 		}
 		s.interp |= s.p[i].interp;
 		j = i;
@@ -218,7 +218,7 @@ int main(int narg, char **argv)
 	if (avgw_shapes_unique(opt_out->filename[0], s.n, s.p)) {
 		if (!rank)
 			fprintf(stderr, "Grid shapes generate duplicate output filenames\n");
-		goto err4;
+		goto err3;
 	}
 	if (!rank) {
 		printf("Hist: np = %ld, dR = %g (A), L = %g (A)%s\n", g.ngrid, g.dr, g.ngrid * g.dr, s.interp ? ", int": "");
@@ -237,6 +237,18 @@ int main(int narg, char **argv)
 		perror("avgw_mtx_init");
 		goto err6;
 	}
+
+#ifdef MPI
+	failed = 0;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		goto err7;
+	}
+	if (any_failed)
+		goto err7;
+#endif
 	if (avgw_shapes_open(opt_out->filename[0], s.n, s.p, s.f)) {
 		perror("avgw_shapes_open");
 		goto err7;
@@ -444,12 +456,8 @@ err8:
 	}
 err7:
 	avgw_mtx_free(W);
-err6:
 	avgw_outbuf_free(cut);
-	/* free(fcut); */
-err5:
 	avgw_func_free(&f);
-err4:
 err3:
 	dhist_free(&d);
 err2:
@@ -464,4 +472,19 @@ err2:
 #endif
 	arg_freetable(argtable, sizeof(argtable)/sizeof(argtable[0]));
 	exit(exitcode);
+
+err6:
+	avgw_outbuf_free(cut);
+err5:
+	avgw_func_free(&f);
+err4:
+#ifdef MPI
+	failed = 1;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+	}
+#endif
+	goto err3;
 }
