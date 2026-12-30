@@ -205,7 +205,10 @@ int main(int narg, char **argv)
 		perror("fopen");
 		goto err5;
 	}
-	fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET);
+	if (fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET)) {
+		perror("fseek");
+		goto err6;
+	}
 #endif
 	while (have_frame && (fn <= 0 || traj.frm <= fn)) {
 		lavg_update(x, l, &s);

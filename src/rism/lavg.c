@@ -57,7 +57,8 @@ int lavg_writehdr(const lavg_t *s, FILE *f)
 {
 	int n;
 	n = 4 * s->nfun;
-	fseek(f, 0L, SEEK_SET);
+	if (fseek(f, 0L, SEEK_SET))
+		goto err1;
 	if (fwrite(s, sizeof(int), 3, f) != 3)
 		goto err1;
 	if (fwrite(s->mn, sizeof(double), n, f) != n)
