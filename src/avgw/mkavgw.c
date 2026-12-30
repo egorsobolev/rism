@@ -88,6 +88,21 @@ int ncycles(int nf, int ne, int np)
 	return nsess;
 }
 
+static void avgw_cycle_block(int nfun, int nc, int cycle, int cpos,
+		int nproc, int rank, int *ns, int *bpos, int *blen)
+{
+	int r;
+
+	*ns = nfun / nc;
+	r = nfun - *ns * nc;
+	*ns += (cycle < r);
+
+	*blen = *ns / nproc;
+	r = *ns - *blen * nproc;
+	*bpos = cpos + *blen * rank + (rank < r ? rank : r);
+	*blen += (rank < r);
+}
+
 int main(int narg, char **argv)
 {
 	struct arg_str *opt_shape;
@@ -289,14 +304,7 @@ int main(int narg, char **argv)
 #endif
 	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		ns = d.nfun / nc;
-		r = d.nfun - ns * nc;
-		ns += (j < r);
-
-		blen = ns / nproc;
-		r = ns - blen * nproc;
-		bpos = cpos + blen * rank + (rank < r ? rank : r);
-		blen += (rank < r);
+		avgw_cycle_block(d.nfun, nc, j, cpos, nproc, rank, &ns, &bpos, &blen);
 
 		hlen = d.ld[bpos];
 		for (i = 1; i < blen; i++)
@@ -377,14 +385,7 @@ int main(int narg, char **argv)
 #ifdef MPI
 	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		ns = d.nfun / nc;
-		r = d.nfun - ns * nc;
-		ns += (j < r);
-
-		blen = ns / nproc;
-		r = ns - blen * nproc;
-		bpos = cpos + blen * rank + (rank < r ? rank : r);
-		blen += (rank < r);
+		avgw_cycle_block(d.nfun, nc, j, cpos, nproc, rank, &ns, &bpos, &blen);
 
 		for (i = 0; i < s.n; i++) {
 			if (avgw_write_ordered(s.f[i], W[i].npcut + bpos, blen, MPI_INT))
