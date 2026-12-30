@@ -180,17 +180,7 @@ int main(int narg, char **argv)
 
 err6:
 #ifdef MPI
-	err = MPI_File_close(&out);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_close");
-		exitcode = EXIT_FAILURE;
-	}
-	err = rism_mpi_sync_exitcode(&exitcode, MPI_COMM_WORLD);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_Allreduce");
-	}
+	rism_mpi_close_file(&out, &exitcode, MPI_COMM_WORLD);
 #else
 	if (fclose(out)) {
 		perror("fclose");

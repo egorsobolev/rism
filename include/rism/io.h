@@ -11,6 +11,10 @@ int rism_open_input(const char *filename, MPI_Comm comm, MPI_File *file);
  * indicates whether MPI_File_open succeeded, including when truncation fails.
  * The caller retains responsibility for reporting errors and closing the file. */
 int rism_mpi_open_output(const char *filename, MPI_Comm comm, MPI_File *file, int *opened);
+
+/* Collective: close the file, report errors, and synchronize exitcode on comm.
+ * All ranks in comm must call this in the same order as other collectives. */
+void rism_mpi_close_file(MPI_File *file, int *exitcode, MPI_Comm comm);
 #else
 #include <stdio.h>
 

@@ -2,6 +2,8 @@
 
 #ifdef MPI
 #include <rism/error.h>
+#include <rism/utils.h>
+#include <stdlib.h>
 
 int rism_open_input(const char *filename, MPI_Comm comm, MPI_File *file)
 {
@@ -26,6 +28,23 @@ int rism_mpi_open_output(const char *filename, MPI_Comm comm, MPI_File *file, in
 		return err;
 	*opened = 1;
 	return MPI_File_set_size(*file, 0);
+}
+
+void rism_mpi_close_file(MPI_File *file, int *exitcode, MPI_Comm comm)
+{
+	int err;
+
+	err = MPI_File_close(file);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_close");
+		*exitcode = EXIT_FAILURE;
+	}
+	err = rism_mpi_sync_exitcode(exitcode, comm);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+	}
 }
 #else
 int rism_open_input(const char *filename, FILE **file)
