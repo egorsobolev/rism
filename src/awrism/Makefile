@@ -19,11 +19,7 @@ awrism.MPI:      librism-mpi.a ../../lib/libcpocketfft.a $(OBJMPI)
 		-lrism-mpi -largtable2 -lopenblas -lm -lcpocketfft -lstdc++ \
 		-fopenmp -o ../../bin/$@
 
-librism.a:
-	cd ../rism && make serial
-
-librism-mpi.a:
-	cd ../rism && make mpi
+include ../librism.mk
 
 include ../cpocketfft.mk
 

@@ -17,11 +17,7 @@ mkhist.MPI:      $(OBJMPI) librism-mpi.a
 		-lrism-mpi -largtable2 -lm \
 		-o ../../bin/$@
 
-librism.a:
-	cd ../rism && make serial
-
-librism-mpi.a:
-	cd ../rism && make mpi
+include ../librism.mk
 
 .PHONY: clean
 clean:

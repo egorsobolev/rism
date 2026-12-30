@@ -18,11 +18,7 @@ mkavgw.MPI:	librism-mpi.a ../../lib/libcpocketfft.a $(OBJMPI)
 		-lrism-mpi -largtable2 -lm -lcpocketfft -lstdc++ \
 		-o ../../bin/$@
 
-librism.a:
-	cd ../rism && make serial
-
-librism-mpi.a:
-	cd ../rism && make mpi
+include ../librism.mk
 
 include ../cpocketfft.mk
 
