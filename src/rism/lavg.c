@@ -163,22 +163,17 @@ int lavg_finish(lavg_t *s)
 
 #ifdef MPI
 	MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-	if (rank) {
-		err = MPI_Reduce(s->mn, NULL, s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(s->mx, NULL, s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(s->mean, NULL, 2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mn : MPI_IN_PLACE, rank ? NULL : s->mn,
+			s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mx : MPI_IN_PLACE, rank ? NULL : s->mx,
+			s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	err = MPI_Reduce(rank ? s->mean : MPI_IN_PLACE, rank ? NULL : s->mean,
+			2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
+	if (rank)
 		return 0;
-	} else {
-		err = MPI_Reduce(MPI_IN_PLACE, s->mn, s->nfun, MPI_DOUBLE, MPI_MIN, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(MPI_IN_PLACE, s->mx, s->nfun, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-		err = MPI_Reduce(MPI_IN_PLACE, s->mean, 2 * s->nfun, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
-		if (err) goto mpi_err1;
-	}
 #endif
 
 	if (s->nfrm == 1) {
