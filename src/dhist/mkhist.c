@@ -63,6 +63,8 @@ int main(int narg, char **argv)
 		goto err1;
 	}
 
+	opt_np->ival[0] = 8192;
+	opt_dr->dval[0] = 0.014;
 	nerrors = arg_parse(narg, argv, argtable);
 	if (opt_help->count > 0) {
 		printf("Usage: %s", argv[0]);
@@ -71,8 +73,6 @@ int main(int narg, char **argv)
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
-	opt_np->ival[0] = 8192;
-	opt_dr->dval[0] = 0.014;
 	exitcode = EXIT_FAILURE;
 	/* If the parser returned any errors then display them and exit */
 	if (nerrors > 0) {
