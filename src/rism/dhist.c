@@ -29,7 +29,7 @@ static int dhist_alloc_indices(dhist_t *d, int n)
 
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
-	int i, total = 0;
+	int i, total = 0, f0, fn, hst0 = 0;
 	double a, b;
 	long long width;
 	d->np = np;
@@ -41,6 +41,7 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 		errno = ERANGE;
 		return -1;
 	}
+	rism_partition_block(s->nfun, n, p, &f0, &fn);
 	for (i = 0; i < s->nfun; i++) {
 		a = (float) s->mn[i] / dr + .5;
 		b = (float) s->mx[i] / dr + .5;
@@ -53,17 +54,18 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 			errno = ERANGE;
 			return -1;
 		}
+		if (i < f0)
+			hst0 += (int) width;
 		total += (int) width;
 	}
 
-	dhist_setlocal(s->nfun, n, p, d);
+	d->f0 = f0;
+	d->fn = fn;
 
 	if (dhist_alloc_indices(d, d->fn))
 		return -1;
 
-	d->hst0 = 0;
-	for (i = 0; i < d->f0; i++)
-		d->hst0 += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
+	d->hst0 = hst0;
 
 	d->hstn = 0;
 	for (i = 0; i < d->fn; i++) {
