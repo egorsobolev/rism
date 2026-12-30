@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <limits.h>
+#include <stdint.h>
 
 int avgw_read(const char *fn, avgw_t *w, int nge, int reduc)
 {
@@ -16,7 +18,11 @@ int avgw_read(const char *fn, avgw_t *w, int nge, int reduc)
 		exitcode = -2;
 		goto err1;
 	}
-	w->n = (int *) malloc(3 * w->nfun * sizeof(int));
+	if ((size_t) w->nfun > SIZE_MAX / sizeof(int) / 3) {
+		exitcode = -7;
+		goto err1;
+	}
+	w->n = (int *) malloc(3 * (size_t) w->nfun * sizeof(int));
 	if (!w->n) {
 		exitcode = -3;
 		goto err1;
@@ -30,13 +36,21 @@ int avgw_read(const char *fn, avgw_t *w, int nge, int reduc)
 	ngj = (nge + 1) / reduc - 1;
 	m = 0;
 	for (i = 0; i < w->nfun; i++) {
+		if (w->n[i] > INT_MAX - m) {
+			exitcode = -7;
+			goto err2;
+		}
 		w->i[i] = m;
 		m += w->n[i];
 		n = (w->n[i] + 1) / reduc - 1;
 		w->nj[i] = n > ngj ? ngj : n;
 		if (w->n[i] > nge) w->n[i] = nge;
 	}
-	w->s = (float *) malloc(m * sizeof(float));
+	if ((size_t) m > SIZE_MAX / sizeof(float)) {
+		exitcode = -7;
+		goto err2;
+	}
+	w->s = (float *) malloc((size_t) m * sizeof(float));
 	if (!w->s) {
 		exitcode = -5;
 		goto err2;
