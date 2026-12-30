@@ -77,9 +77,7 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 		return -1;
 	}
 
-	d->n = d->hst0 + d->hstn;
-	for (i = d->f0 + d->fn; i < d->nfun; i++)
-		d->n += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
+	d->n = total;
 
 	return 0;
 }
