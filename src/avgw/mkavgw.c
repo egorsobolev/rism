@@ -20,6 +20,32 @@
 #define GRID_SHAPES_MAX 16
 #include "avgw.h"
 
+#ifdef MPI
+static int avgw_write_ordered(MPI_File f, const void *buf, int count, MPI_Datatype type)
+{
+	MPI_Status status;
+	int err, nwritten, failed, any_failed;
+
+	err = MPI_File_write_ordered(f, buf, count, type, &status);
+	if (err == MPI_SUCCESS)
+		err = MPI_Get_count(&status, type, &nwritten);
+	if (err == MPI_SUCCESS && nwritten != count)
+		err = MPI_ERR_IO;
+	failed = err != MPI_SUCCESS;
+	if (failed) {
+		set_mpi_error(err);
+		print_error("MPI_File_write_ordered");
+	}
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err != MPI_SUCCESS) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		return -1;
+	}
+	return any_failed ? -1 : 0;
+}
+#endif
+
 int ncycles(int nf, int ne, int np)
 {
 	int n, r, nsess;
@@ -300,12 +326,8 @@ int main(int narg, char **argv)
 		for (i = 0; i < s.n; i++) {
 			nb = cut[i].cur - cut[i].mem;
 #ifdef MPI
-			err = MPI_File_write_ordered(s.f[i], cut[i].mem, nb, MPI_FLOAT, MPI_STATUS_IGNORE);
-			if (err) {
-				set_mpi_error(err);
-				print_error("MPI_File_write_ordered:");
+			if (avgw_write_ordered(s.f[i], cut[i].mem, nb, MPI_FLOAT))
 				goto err8;
-			}
 #else
 			if (fwrite(cut[i].mem, sizeof(float), nb, s.f[i]) != nb) {
 				perror("fwrite");
@@ -346,12 +368,8 @@ int main(int narg, char **argv)
 		blen += (rank < r);
 
 		for (i = 0; i < s.n; i++) {
-			err = MPI_File_write_ordered(s.f[i], W[i].npcut + bpos, blen, MPI_INT, MPI_STATUS_IGNORE);
-			if (err) {
-				set_mpi_error(err);
-				print_error("MPI_File_write_ordered:");
+			if (avgw_write_ordered(s.f[i], W[i].npcut + bpos, blen, MPI_INT))
 				goto err8;
-			}
 		}
 		cpos += ns;
 	}
