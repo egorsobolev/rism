@@ -259,6 +259,7 @@ int main(int narg, char **argv)
 	}
 	if (lavg_finish(&s)) {
 		print_error("lavg_finish");
+		abort_mpi_on_error();
 		goto err6;
 	}
 	if (s.nfrm) {

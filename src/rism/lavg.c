@@ -148,7 +148,8 @@ int lavg_finish(lavg_t *s)
 
 #ifdef MPI
 	int rank, err;
-	MPI_Allreduce(MPI_IN_PLACE, &s->nfrm, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+	err = MPI_Allreduce(MPI_IN_PLACE, &s->nfrm, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
+	if (err) goto mpi_err1;
 #endif
 	if (!s->nfrm)
 		return 0;
