@@ -18,10 +18,14 @@
 
 int avgw_func_init(const grid_t *g, avgw_func_t *f)
 {
+	if (g->ngrid >= INT_MAX || g->ngrid >= SIZE_MAX / sizeof(float) / 3) {
+		errno = ERANGE;
+		return -1;
+	}
 	f->np = g->ngrid + 1;
 	f->nz = 0;
 	f->I = 0.0;
-	f->s = (float *) malloc(3 * f->np * sizeof(float));
+	f->s = (float *) malloc(3 * (size_t) f->np * sizeof(float));
 	if (!f->s)
 		return -1;
 	f->s2 = f->s + f->np;
