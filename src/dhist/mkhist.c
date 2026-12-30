@@ -42,7 +42,7 @@ int main(int narg, char **argv)
 	int rank, nproc;
 
 #ifdef MPI
-	int err, failed, any_failed;
+	int err, failed, any_failed, opened;
 	MPI_File in, out;
 
 	rism_mpi_init(&narg, &argv, &rank, &nproc);
@@ -137,9 +137,7 @@ int main(int narg, char **argv)
 #endif
 /*  printf("processed\n");*/
 #ifdef MPI
-	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
-	if (!err)
-		err = MPI_File_set_size(out, 0);
+	err = rism_mpi_open_output(opt_out->filename[0], MPI_COMM_WORLD, &out, &opened);
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_File_open:");

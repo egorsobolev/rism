@@ -3,6 +3,7 @@
 #include <rism/error.h>
 #include <rism/utils.h>
 #include <rism/cli.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -56,7 +57,7 @@ int main(int narg, char **argv)
 #ifdef MPI
 	MPI_File out;
 	MPI_Status status;
-	int err, any_frame;
+	int err, any_frame, opened;
 	MPI_Offset pos, blen;
 
 	rism_mpi_init(&narg, &argv, &rank, &nproc);
@@ -187,17 +188,10 @@ int main(int narg, char **argv)
 #ifdef MPI
 	pos = (MPI_Offset) lavg_header_size(s.nfun) + (MPI_Offset) s.nfun * sizeof(float) * rank;
 	blen = (MPI_Offset) nproc * s.nfun * sizeof(float);
-	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
+	err = rism_mpi_open_output(opt_out->filename[0], MPI_COMM_WORLD, &out, &opened);
 	if (err) {
 		set_mpi_error(err);
-		print_error("MPI_File_open");
-		abort_mpi_on_error();
-		goto err5;
-	}
-	err = MPI_File_set_size(out, 0);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_set_size");
+		print_error(opened ? "MPI_File_set_size" : "MPI_File_open");
 		abort_mpi_on_error();
 		goto err5;
 	}
