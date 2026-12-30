@@ -87,15 +87,12 @@ int ncycles(int nf, int ne, int np)
 	return nsess;
 }
 
-static void avgw_cycle_block(int nfun, int nc, int cycle, int cpos,
+static void avgw_cycle_block(int nfun, int nc, int cycle,
 		int nproc, int rank, int *ns, int *bpos, int *blen)
 {
-	int r;
+	int cpos;
 
-	*ns = nfun / nc;
-	r = nfun - *ns * nc;
-	*ns += (cycle < r);
-
+	rism_partition_block(nfun, nc, cycle, &cpos, ns);
 	rism_partition_block(*ns, nproc, rank, bpos, blen);
 	*bpos += cpos;
 }
@@ -129,7 +126,7 @@ int main(int narg, char **argv)
 	/*  float *fcut; */
 	avgw_outbuf_t cut[GRID_SHAPES_MAX];
 	unsigned long pos;
-	int nc, ns, cpos, bpos, blen, nb, r, hlen;
+	int nc, ns, bpos, blen, nb, r, hlen;
 	int nproc, rank;
 
 #ifdef MPI
@@ -281,9 +278,8 @@ int main(int narg, char **argv)
 	if (avgw_seek_shared(in, (MPI_Offset) dhist_header_size(d.nfun)))
 		goto err8;
 #endif
-	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		avgw_cycle_block(d.nfun, nc, j, cpos, nproc, rank, &ns, &bpos, &blen);
+		avgw_cycle_block(d.nfun, nc, j, nproc, rank, &ns, &bpos, &blen);
 
 		hlen = d.ld[bpos];
 		for (i = 1; i < blen; i++)
@@ -343,7 +339,6 @@ int main(int narg, char **argv)
 #endif
 			cut[i].cur = cut[i].mem;
 		}
-		cpos += ns;
 	}
 
 	for (i = 0; i < s.n; i++) {
@@ -359,15 +354,13 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	cpos = 0;
 	for (j = 0; j < nc; j++) {
-		avgw_cycle_block(d.nfun, nc, j, cpos, nproc, rank, &ns, &bpos, &blen);
+		avgw_cycle_block(d.nfun, nc, j, nproc, rank, &ns, &bpos, &blen);
 
 		for (i = 0; i < s.n; i++) {
 			if (avgw_write_ordered(s.f[i], W[i].npcut + bpos, blen, MPI_INT))
 				goto err8;
 		}
-		cpos += ns;
 	}
 #else
 	for (i = 0; i < s.n; i++) {
