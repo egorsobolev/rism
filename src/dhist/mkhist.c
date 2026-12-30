@@ -165,7 +165,20 @@ int main(int narg, char **argv)
 
 err6:
 #ifdef MPI
-	MPI_File_close(&out);
+	err = MPI_File_close(&out);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_close");
+		exitcode = EXIT_FAILURE;
+	}
+	failed = exitcode != EXIT_SUCCESS;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		exitcode = EXIT_FAILURE;
+	} else if (any_failed)
+		exitcode = EXIT_FAILURE;
 #else
 	if (fclose(out)) {
 		perror("fclose");
