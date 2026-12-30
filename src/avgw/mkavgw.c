@@ -21,6 +21,25 @@
 #include "avgw.h"
 
 #ifdef MPI
+static int avgw_seek_shared(MPI_File f, MPI_Offset offset)
+{
+	int err, failed, any_failed;
+
+	err = MPI_File_seek_shared(f, offset, MPI_SEEK_SET);
+	failed = err != MPI_SUCCESS;
+	if (failed) {
+		set_mpi_error(err);
+		print_error("MPI_File_seek_shared");
+	}
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err != MPI_SUCCESS) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		return -1;
+	}
+	return any_failed ? -1 : 0;
+}
+
 static int avgw_write_ordered(MPI_File f, const void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
@@ -255,12 +274,8 @@ int main(int narg, char **argv)
 	}
 	for (i = 0; i < s.n; i++) {
 #ifdef MPI
-		err = MPI_File_seek_shared(s.f[i], (2 + d.nfun) * sizeof(int) + sizeof(float), MPI_SEEK_SET);
-		if (err) {
-			set_mpi_error(err);
-			print_error("MPI_File_seek_shared:");
+		if (avgw_seek_shared(s.f[i], (2 + d.nfun) * sizeof(int) + sizeof(float)))
 			goto err8;
-		}
 #else
 		if (fseek(s.f[i], (2 + d.nfun) * sizeof(int) + sizeof(float), SEEK_SET)) {
 			perror("fseek");
@@ -269,12 +284,8 @@ int main(int narg, char **argv)
 #endif
 	}
 #ifdef MPI
-	err = MPI_File_seek_shared(in, sizeof(double) + (4 + 2 * d.nfun) * sizeof(int), MPI_SEEK_SET);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_seek_shared:");
+	if (avgw_seek_shared(in, sizeof(double) + (4 + 2 * d.nfun) * sizeof(int)))
 		goto err8;
-	}
 #endif
 	cpos = 0;
 	for (j = 0; j < nc; j++) {
@@ -353,12 +364,8 @@ int main(int narg, char **argv)
 
 	for (i = 0; i < s.n; i++) {
 #ifdef MPI
-		err = MPI_File_seek_shared(s.f[i], 2 * sizeof(int) + sizeof(float), MPI_SEEK_SET);
-		if (err) {
-			set_mpi_error(err);
-			print_error("MPI_File_seek_shared:");
+		if (avgw_seek_shared(s.f[i], 2 * sizeof(int) + sizeof(float)))
 			goto err8;
-		}
 #else
 		if (fseek(s.f[i], 2 * sizeof(int) + sizeof(float), SEEK_SET)) {
 			perror("fseek");
