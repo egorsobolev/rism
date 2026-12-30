@@ -83,19 +83,20 @@ void dhist_update(const float *l, dhist_t *d)
 int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 {
 	float *l;
-	int st, i, err;
+	MPI_Offset st;
+	int i, err;
 
 	l = (float *) calloc(d->fn, sizeof(float));
 	if (!l)
 		return -1;
 
-	st = 3 * sizeof(int) + 4 * d->nfun * sizeof(double) + d->f0 * sizeof(float);
+	st = 3 * sizeof(int) + (MPI_Offset) 4 * d->nfun * sizeof(double) + (MPI_Offset) d->f0 * sizeof(float);
 	for (i = 0; i < nfrm; i++) {
 		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, MPI_STATUS_IGNORE);
 		if (err)
 			goto err2;
 		dhist_update(l, d);
-		st += d->nfun * sizeof(float);
+		st += (MPI_Offset) d->nfun * sizeof(float);
 	}
 	free(l);
 	return 0;
@@ -256,19 +257,20 @@ err1:
 #ifdef MPI
 int dhist_write_hist(dhist_t *d, MPI_File f)
 {
-	int err, st;
+	int err;
+	MPI_Offset st;
 
-	st = sizeof(double) + (4 + d->f0) * sizeof(int);
+	st = sizeof(double) + ((MPI_Offset) 4 + d->f0) * sizeof(int);
 	err = MPI_File_write_at_all(f, st, d->lm, d->fn, MPI_INT, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;
 
-	st += d->nfun * sizeof(int);
+	st += (MPI_Offset) d->nfun * sizeof(int);
 	err = MPI_File_write_at_all(f, st, d->ld, d->fn, MPI_INT, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;
 
-	st += (d->nfun - d->f0) * sizeof(int) + d->hst0 * sizeof(unsigned);
+	st += ((MPI_Offset) d->nfun - d->f0) * sizeof(int) + (MPI_Offset) d->hst0 * sizeof(unsigned);
 	err = MPI_File_write_at_all(f, st, d->hst, d->hstn, MPI_UNSIGNED, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;
