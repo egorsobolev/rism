@@ -136,6 +136,13 @@ int main(int narg, char **argv)
 		goto err2;
 	}
 
+	nc = ncycles(d.nfun, AVGW_BUFSIZE, nproc);
+	if (nc <= 0) {
+		if (!rank)
+			fprintf(stderr, "Number of processes (%d) exceeds number of histogram functions (%d)\n", nproc, d.nfun);
+		goto err3;
+	}
+
 	if (grid_init(d.np, d.dr, &g)) {
 		perror("grid_init");
 		goto err3;
@@ -202,7 +209,6 @@ int main(int narg, char **argv)
 		goto err8;
 	}
 #endif
-	nc = ncycles(d.nfun, AVGW_BUFSIZE, nproc);
 	cpos = 0;
 	for (j = 0; j < nc; j++) {
 		ns = d.nfun / nc;
