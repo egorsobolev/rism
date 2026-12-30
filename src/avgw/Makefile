@@ -8,20 +8,9 @@ mpi:    mkavgw.MPI
 
 include ../objects.mk
 
-mkavgw:	librism.a ../../lib/libcpocketfft.a $(OBJSRL)
-	$(CC) $(LFLAGS) -L../../lib $(OBJSRL) -lrism -largtable2 \
-		-lm -lcpocketfft -lstdc++ \
-		-o ../../bin/$@
-
-mkavgw.MPI:	librism-mpi.a ../../lib/libcpocketfft.a $(OBJMPI)
-	$(MPICC) $(LFLAGS) $(MPILFLAGS) -L../../lib $(OBJMPI) \
-		-lrism-mpi -largtable2 -lm -lcpocketfft -lstdc++ \
-		-o ../../bin/$@
+PROGRAM = mkavgw
+include ../fft_program.mk
 
 include ../librism.mk
 
 include ../cpocketfft.mk
-
-.PHONY: clean
-clean:
-	-rm -rf .o.mpi .o.serial ../../bin/mkavgw ../../bin/mkavgw.MPI

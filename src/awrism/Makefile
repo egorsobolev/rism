@@ -9,20 +9,11 @@ mpi:    awrism.MPI
 OBJECT_CFLAGS = -fopenmp
 include ../objects.mk
 
-awrism:  librism.a ../../lib/libcpocketfft.a $(OBJSRL)
-	$(CC) $(LFLAGS) -L../../lib $(OBJSRL) -lrism -largtable2 \
-		-lopenblas -lm -lcpocketfft -lstdc++ \
-		-fopenmp -o ../../bin/$@
-
-awrism.MPI:      librism-mpi.a ../../lib/libcpocketfft.a $(OBJMPI)
-	$(MPICC) $(LFLAGS) $(MPILFLAGS) -L../../lib $(OBJMPI) \
-		-lrism-mpi -largtable2 -lopenblas -lm -lcpocketfft -lstdc++ \
-		-fopenmp -o ../../bin/$@
+PROGRAM = awrism
+PROGRAM_LIBS = -lopenblas
+PROGRAM_LFLAGS = -fopenmp
+include ../fft_program.mk
 
 include ../librism.mk
 
 include ../cpocketfft.mk
-
-.PHONY: clean
-clean:
-	-rm -rf .o.mpi .o.serial ../../bin/awrism ../../bin/awrism.MPI
