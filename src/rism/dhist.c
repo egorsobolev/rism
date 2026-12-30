@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <memory.h>
 #include <stdio.h>
+#include <errno.h>
+#include <limits.h>
 
 #ifdef MPI
 #include <mpi/mpi.h>
@@ -12,12 +14,32 @@
 
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
-	int m, i;
-	double a;
+	int m, i, total = 0;
+	double a, b;
+	long long width;
 	d->np = np;
 	d->dr = dr;
 	d->nfun = s->nfun;
 	d->nfrm = s->nfrm;
+
+	if (s->nfun > INT_MAX / 2) {
+		errno = ERANGE;
+		return -1;
+	}
+	for (i = 0; i < s->nfun; i++) {
+		a = (float) s->mn[i] / dr + .5;
+		b = (float) s->mx[i] / dr + .5;
+		if (!(a >= INT_MIN && a <= INT_MAX && b >= INT_MIN && b <= INT_MAX)) {
+			errno = ERANGE;
+			return -1;
+		}
+		width = (long long) (int) b - (int) a + 1;
+		if (width <= 0 || width > INT_MAX - total) {
+			errno = ERANGE;
+			return -1;
+		}
+		total += (int) width;
+	}
 
 	dhist_setlocal(s->nfun, n, p, d);
 
@@ -29,12 +51,12 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 	d->hst0 = 0;
 	for (i = 0; i < d->f0; i++)
-		d->hst0 += (int) (s->mx[i] / dr + .5) - (int) (s->mn[i] / dr + .5) + 1;
+		d->hst0 += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
 
 	d->hstn = 0;
 	for (i = 0; i < d->fn; i++) {
-		d->lm[i] = (int) (s->mn[d->f0 + i] / dr + .5);
-		d->ld[i] = (int) (s->mx[d->f0 + i] / dr + .5) - d->lm[i] + 1;
+		d->lm[i] = (int) ((float) s->mn[d->f0 + i] / dr + .5);
+		d->ld[i] = (int) ((float) s->mx[d->f0 + i] / dr + .5) - d->lm[i] + 1;
 		d->hstn += d->ld[i];
 	}
 	d->hst = (unsigned *) calloc(d->hstn, sizeof(unsigned));
@@ -45,7 +67,7 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 	d->n = d->hst0 + d->hstn;
 	for (i = d->f0 + d->fn; i < d->nfun; i++)
-		d->n += (int) (s->mx[i] / dr + .5) - (int) (s->mn[i] / dr + .5) + 1;
+		d->n += (int) ((float) s->mx[i] / dr + .5) - (int) ((float) s->mn[i] / dr + .5) + 1;
 
 	return 0;
 }
@@ -83,19 +105,25 @@ void dhist_update(const float *l, dhist_t *d)
 int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 {
 	float *l;
-	int st, i, err;
+	MPI_Offset st;
+	MPI_Status status;
+	int i, err, read;
 
 	l = (float *) calloc(d->fn, sizeof(float));
 	if (!l)
 		return -1;
 
-	st = 3 * sizeof(int) + 4 * d->nfun * sizeof(double) + d->f0 * sizeof(float);
+	st = 3 * sizeof(int) + (MPI_Offset) 4 * d->nfun * sizeof(double) + (MPI_Offset) d->f0 * sizeof(float);
 	for (i = 0; i < nfrm; i++) {
-		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, MPI_STATUS_IGNORE);
+		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, &status);
+		if (!err)
+			err = MPI_Get_count(&status, MPI_FLOAT, &read);
+		if (!err && read != d->fn)
+			err = MPI_ERR_IO;
 		if (err)
 			goto err2;
 		dhist_update(l, d);
-		st += d->nfun * sizeof(float);
+		st += (MPI_Offset) d->nfun * sizeof(float);
 	}
 	free(l);
 	return 0;
@@ -187,6 +215,8 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 	if (err)
 		goto err1;
 
+	if (n > d->nfun)
+		n = d->nfun;
 	m = 0;
 	for (i = 0; i < n; i++)
 		m += d->ld[i];
@@ -228,6 +258,8 @@ int dhist_read_hdr(dhist_t *d, int n, FILE *f)
 		goto err1;
 	}
 
+	if (n > d->nfun)
+		n = d->nfun;
 	m = 0;
 	for (i = 0; i < n; i++)
 		m += d->ld[i];
@@ -252,19 +284,20 @@ err1:
 #ifdef MPI
 int dhist_write_hist(dhist_t *d, MPI_File f)
 {
-	int err, st;
+	int err;
+	MPI_Offset st;
 
-	st = sizeof(double) + (4 + d->f0) * sizeof(int);
+	st = sizeof(double) + ((MPI_Offset) 4 + d->f0) * sizeof(int);
 	err = MPI_File_write_at_all(f, st, d->lm, d->fn, MPI_INT, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;
 
-	st += d->nfun * sizeof(int);
+	st += (MPI_Offset) d->nfun * sizeof(int);
 	err = MPI_File_write_at_all(f, st, d->ld, d->fn, MPI_INT, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;
 
-	st += (d->nfun - d->f0) * sizeof(int) + d->hst0 * sizeof(unsigned);
+	st += ((MPI_Offset) d->nfun - d->f0) * sizeof(int) + (MPI_Offset) d->hst0 * sizeof(unsigned);
 	err = MPI_File_write_at_all(f, st, d->hst, d->hstn, MPI_UNSIGNED, MPI_STATUS_IGNORE);
 	if (err)
 		goto mpi_err2;

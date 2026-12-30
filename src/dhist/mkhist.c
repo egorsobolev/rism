@@ -40,7 +40,7 @@ int main(int narg, char **argv)
 	int rank, nproc;
 
 #ifdef MPI
-	int err;
+	int err, failed, any_failed;
 	MPI_File in, out;
 
 	MPI_Init(&narg, &argv);
@@ -63,6 +63,8 @@ int main(int narg, char **argv)
 		goto err1;
 	}
 
+	opt_np->ival[0] = 8192;
+	opt_dr->dval[0] = 0.014;
 	nerrors = arg_parse(narg, argv, argtable);
 	if (opt_help->count > 0) {
 		printf("Usage: %s", argv[0]);
@@ -71,14 +73,22 @@ int main(int narg, char **argv)
 		exitcode = EXIT_SUCCESS;
 		goto err1;
 	}
-	opt_np->ival[0] = 8192;
-	opt_dr->dval[0] = 0.014;
 	exitcode = EXIT_FAILURE;
 	/* If the parser returned any errors then display them and exit */
 	if (nerrors > 0) {
 		/* Display the error details contained in the arg_end struct.*/
 		arg_print_errors(stdout, end, argv[0]);
 		printf("Try '%s --help' for more information.\n", argv[0]);
+		goto err1;
+	}
+	if (opt_np->ival[0] <= 0) {
+		if (!rank)
+			fprintf(stderr, "%s: grid size must be positive\n", argv[0]);
+		goto err1;
+	}
+	if (opt_dr->dval[0] <= 0.0) {
+		if (!rank)
+			fprintf(stderr, "%s: spatial grid step must be positive\n", argv[0]);
 		goto err1;
 	}
 
@@ -102,15 +112,45 @@ int main(int narg, char **argv)
 		goto err2;
 	}
 /*  printf("header read\n");*/
+#ifdef MPI
+	failed = dhist_init(opt_np->ival[0], opt_dr->dval[0], &s, nproc, rank, &d) != 0;
+	if (failed)
+		perror("dhist_init");
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err || any_failed) {
+		if (err) {
+			set_mpi_error(err);
+			print_error("MPI_Allreduce");
+		}
+		if (!failed)
+			dhist_free(&d);
+		goto err3;
+	}
+#else
 	if (dhist_init(opt_np->ival[0], opt_dr->dval[0], &s, nproc, rank, &d)) {
 		perror("dhist_init");
 		goto err3;
 	}
+#endif
 /*  printf("dhist created\n");*/
+#ifdef MPI
+	failed = dhist_process_l(&d, s.nfrm, in) != 0;
+	if (failed)
+		print_error("dhist_process_l");
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		goto err5;
+	}
+	if (any_failed)
+		goto err5;
+#else
 	if (dhist_process_l(&d, s.nfrm, in)) {
 		print_error("dhist_process_l");
-		goto err3;
+		goto err5;
 	}
+#endif
 /*  printf("processed\n");*/
 #ifdef MPI
 	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
@@ -128,26 +168,60 @@ int main(int narg, char **argv)
 		goto err5;
 	}
 #endif
+#ifdef MPI
+	failed = 0;
+	if (!rank) {
+		failed = dhist_write_hdr(&d, out) != 0;
+		if (failed)
+			print_error("dhist_write_hdr");
+	}
+	err = MPI_Bcast(&failed, 1, MPI_INT, 0, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Bcast");
+		goto err6;
+	}
+	if (failed)
+		goto err6;
+#else
 	if (!rank)
 		if (dhist_write_hdr(&d, out)) {
 			print_error("dhist_write_hdr");
 			goto err6;
 		}
+#endif
 	if (dhist_write_hist(&d, out)) {
 		print_error("dhist_write_hist");
 		goto err6;
 	}
-	toc = walltime();
-	if (!rank)
-		printf("%10lf s, %ld bytes, %d numbers\n", toc - tic, s.nfun * sizeof(float) + 2 * d.nfun * sizeof(int) + d.n * sizeof(unsigned), d.n);
 	exitcode = EXIT_SUCCESS;
 
 err6:
 #ifdef MPI
-	MPI_File_close(&out);
+	err = MPI_File_close(&out);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_close");
+		exitcode = EXIT_FAILURE;
+	}
+	failed = exitcode != EXIT_SUCCESS;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		exitcode = EXIT_FAILURE;
+	} else if (any_failed)
+		exitcode = EXIT_FAILURE;
 #else
-	fclose(out);
+	if (fclose(out)) {
+		perror("fclose");
+		exitcode = EXIT_FAILURE;
+	}
 #endif
+	if (exitcode == EXIT_SUCCESS && !rank) {
+		toc = walltime();
+		printf("%10lf s, %ld bytes, %d numbers\n", toc - tic, s.nfun * sizeof(float) + 2 * d.nfun * sizeof(int) + d.n * sizeof(unsigned), d.n);
+	}
 err5:
 	dhist_free(&d);
 err3:
