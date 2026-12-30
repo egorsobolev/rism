@@ -212,25 +212,13 @@ static int dhist_buffer_length(const dhist_t *d, int n)
 }
 
 #ifdef MPI
-static int dhist_mpi_sync_error(int err)
-{
-	int failed, any_failed, rc;
-	failed = err != MPI_SUCCESS;
-	rc = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
-	if (rc != MPI_SUCCESS || any_failed) {
-		set_mpi_error(rc != MPI_SUCCESS ? rc : (failed ? err : MPI_ERR_IO));
-		return -1;
-	}
-	return 0;
-}
-
 static int dhist_mpi_read_hdr_part(MPI_File f, void *buf, int count, MPI_Datatype type)
 {
 	MPI_Status status;
 	int err;
 	err = MPI_File_read_all(f, buf, count, type, &status);
 	err = rism_mpi_check_count(err, &status, type, count);
-	return dhist_mpi_sync_error(err);
+	return rism_mpi_sync_error(err, MPI_COMM_WORLD, NULL);
 }
 
 int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
@@ -241,7 +229,7 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 	err = MPI_File_get_size(f, &size);
 	if (err == MPI_SUCCESS && size < (MPI_Offset) sizeof(double) + 4 * (MPI_Offset) sizeof(int))
 		err = MPI_ERR_IO;
-	if (dhist_mpi_sync_error(err))
+	if (rism_mpi_sync_error(err, MPI_COMM_WORLD, NULL))
 		return -1;
 	if (dhist_mpi_read_hdr_part(f, &d->dr, 1, MPI_DOUBLE) ||
 	    dhist_mpi_read_hdr_part(f, &d->np, 4, MPI_INT))
@@ -255,12 +243,12 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 		if (size < hdr_size)
 			err = MPI_ERR_IO;
 	}
-	if (dhist_mpi_sync_error(err))
+	if (rism_mpi_sync_error(err, MPI_COMM_WORLD, NULL))
 		return -1;
 
 	m = 2 * d->nfun;
 	err = dhist_alloc_indices(d, d->nfun);
-	if (dhist_mpi_sync_error(err ? MPI_ERR_NO_MEM : MPI_SUCCESS)) {
+	if (rism_mpi_sync_error(err ? MPI_ERR_NO_MEM : MPI_SUCCESS, MPI_COMM_WORLD, NULL)) {
 		free(d->lm);
 		return -1;
 	}
@@ -273,7 +261,7 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 	l = dhist_buffer_length(d, n);
 
 	d->hst = (unsigned *) calloc(l, sizeof(unsigned));
-	if (dhist_mpi_sync_error(d->hst ? MPI_SUCCESS : MPI_ERR_NO_MEM)) {
+	if (rism_mpi_sync_error(d->hst ? MPI_SUCCESS : MPI_ERR_NO_MEM, MPI_COMM_WORLD, NULL)) {
 		free(d->lm);
 		free(d->hst);
 		return -1;
