@@ -16,7 +16,7 @@
 # define walltime()      ((double) walltime() * 1e-6)
 #endif
 
-static void abort_mpi_on_trajectory_error(void)
+static void abort_mpi_on_error(void)
 {
 #ifdef MPI
 	MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
@@ -70,6 +70,7 @@ int main(int narg, char **argv)
 		/* NULL entries were detected, some allocations must have failed */
 		printf("%s: insufficient memory\n", argv[0]);
 		exitcode = EXIT_FAILURE;
+		abort_mpi_on_error();
 		goto err1;
 	}
 	opt_beg->ival[0] = 1;
@@ -118,7 +119,7 @@ int main(int narg, char **argv)
 
 	if (amb_open(opt_traj->filename[0], opt_natm->ival[0], opt_ewald->count > 0, &traj)) {
 		perror("amb_open");
-		abort_mpi_on_trajectory_error();
+		abort_mpi_on_error();
 		goto err1;
 	}
 	if (!rank) {
@@ -128,19 +129,20 @@ int main(int narg, char **argv)
 	if (fn <= 0 || f0 < fn) {
 		if (amb_ignore(&traj, f0) == -1) {
 			perror("amb_ignore");
-			abort_mpi_on_trajectory_error();
+			abort_mpi_on_error();
 			goto err2;
 		}
 		if (!feof(traj.f)) {
 			x = (float *) calloc(3 * opt_natm->ival[0], sizeof(float));
 			if (!x) {
 				perror("calloc");
+				abort_mpi_on_error();
 				goto err2;
 			}
 			have_frame = amb_read(&traj, x);
 			if (have_frame == -1) {
 				perror("amb_read");
-				abort_mpi_on_trajectory_error();
+				abort_mpi_on_error();
 				goto err3;
 			}
 		}
@@ -160,11 +162,13 @@ int main(int narg, char **argv)
 
 	if (lavg_init(opt_natm->ival[0], &s)) {
 		print_error("linit");
+		abort_mpi_on_error();
 		goto err3;
 	}
 	l = (float *) calloc(s.nfun, sizeof(float));
 	if (!l) {
 		perror("calloc");
+		abort_mpi_on_error();
 		goto err4;
 	}
 
@@ -209,14 +213,14 @@ int main(int narg, char **argv)
 		if (!feof(traj.f)) {
 			if (amb_ignore(&traj, nskip) == -1) {
 				perror("amb_ignore");
-				abort_mpi_on_trajectory_error();
+				abort_mpi_on_error();
 				goto err6;
 			}
 			if (!feof(traj.f)) {
 				have_frame = amb_read(&traj, x);
 				if (have_frame == -1) {
 					perror("amb_read");
-					abort_mpi_on_trajectory_error();
+					abort_mpi_on_error();
 					goto err6;
 				}
 			}
