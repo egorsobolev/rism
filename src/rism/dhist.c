@@ -145,15 +145,8 @@ int dhist_process_l(dhist_t *d, int nfrm, FILE *in)
 		return -1;
 
 	st = d->nfun - d->fn;
-	if (nfrm) {
-		if (fseek(in, d->f0 * sizeof(float), SEEK_CUR))
-			goto err1;
-		if (fread(l, sizeof(float), d->fn, in) != d->fn)
-			goto err1;
-		dhist_update(l, d);
-	}
-	for (i = 1; i < nfrm; i++) {
-		if (fseek(in, st * sizeof(float), SEEK_CUR))
+	for (i = 0; i < nfrm; i++) {
+		if (fseek(in, (i ? st : d->f0) * sizeof(float), SEEK_CUR))
 			goto err1;
 		if (fread(l, sizeof(float), d->fn, in) != d->fn)
 			goto err1;
