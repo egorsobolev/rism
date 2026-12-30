@@ -170,7 +170,7 @@ void avgw_hist2aw(grid_t *g, int n, int i0, int nsamp, const unsigned *h, avgw_f
 	w1 = 0.0;
 	for (i = f->np - 2; i > 0; --i) {
 		w0 = f->s[i];
-		if (w1 == 0.0 || (w0 * w1) < 0.0) {
+		if ((w1 == 0.0 && w0 != 0.0) || (w0 * w1) < 0.0) {
 			f->I -= fabs(w0 * w1 / (w0 - w1));
 			f->nz++;
 		}
@@ -203,7 +203,7 @@ void avgw_itail(const grid_t *g, const avgw_func_t *f, const avgw_shapes_t *s, a
 		/* int |w(k)|dk, k=icut..inf */
 		while (i >= 0 && I1 < err && nz <= nzmax) {
 			w0 = f->s[i];
-			if (w1 == 0.0 || (w0 * w1) < 0.0) {
+			if ((w1 == 0.0 && w0 != 0.0) || (w0 * w1) < 0.0) {
 				nz++;
 				c[j].Icut = I1;
 				c[j].nz = f->nz - nz;
