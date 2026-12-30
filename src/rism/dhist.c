@@ -14,13 +14,18 @@
 
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
-	int m, i;
+	int m, i, total = 0;
 	double a, b;
+	long long width;
 	d->np = np;
 	d->dr = dr;
 	d->nfun = s->nfun;
 	d->nfrm = s->nfrm;
 
+	if (s->nfun > INT_MAX / 2) {
+		errno = ERANGE;
+		return -1;
+	}
 	for (i = 0; i < s->nfun; i++) {
 		a = (float) s->mn[i] / dr + .5;
 		b = (float) s->mx[i] / dr + .5;
@@ -28,6 +33,12 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 			errno = ERANGE;
 			return -1;
 		}
+		width = (long long) (int) b - (int) a + 1;
+		if (width <= 0 || width > INT_MAX - total) {
+			errno = ERANGE;
+			return -1;
+		}
+		total += (int) width;
 	}
 
 	dhist_setlocal(s->nfun, n, p, d);
