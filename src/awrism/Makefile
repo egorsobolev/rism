@@ -26,4 +26,3 @@ include ../cpocketfft.mk
 .PHONY: clean
 clean:
 	-rm -rf .o.mpi .o.serial ../../bin/awrism ../../bin/awrism.MPI
-	-rm -rf ../../lib/libcpocketfft.a ../../include/fft.h

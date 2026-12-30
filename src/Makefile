@@ -2,7 +2,7 @@ include config.mk
 
 all:	librism.a straj mkhist mkavgw awrism
 
-clean:  clean_librism.a clean_straj clean_mkhist clean_mkavgw clean_awrism
+clean:  clean_librism.a clean_straj clean_mkhist clean_mkavgw clean_awrism clean_cpocketfft
 
 librism.a:
 	cd rism && make
@@ -33,3 +33,7 @@ clean_mkavgw:
 
 clean_awrism:
 	cd awrism && make clean
+
+.PHONY: clean_cpocketfft
+clean_cpocketfft:
+	-rm -f ../lib/libcpocketfft.a ../include/fft.h

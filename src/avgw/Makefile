@@ -25,4 +25,3 @@ include ../cpocketfft.mk
 .PHONY: clean
 clean:
 	-rm -rf .o.mpi .o.serial ../../bin/mkavgw ../../bin/mkavgw.MPI
-	-rm -rf ../../lib/libcpocketfft.a ../../include/fft.h
