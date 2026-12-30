@@ -165,6 +165,11 @@ int main(int narg, char **argv)
 		}
 		s.o[j] = i;
 	}
+	if (avgw_shapes_unique(opt_out->filename[0], s.n, s.p)) {
+		if (!rank)
+			fprintf(stderr, "Grid shapes generate duplicate output filenames\n");
+		goto err4;
+	}
 	if (!rank) {
 		printf("Hist: np = %ld, dR = %g (A), L = %g (A)%s\n", g.ngrid, g.dr, g.ngrid * g.dr, s.interp ? ", int": "");
 		avgw_shapes_print(&s);

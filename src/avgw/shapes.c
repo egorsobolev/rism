@@ -90,26 +90,48 @@ void avgw_shapes_free(int n, void **b)
 	 free(b[0]);
 }
 */
-#ifdef MPI
-int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, MPI_File *f)
+static void avgw_shape_filename(const char *prefix, const gridparam_t *p, char *fn)
 {
-	int i, l, j, err;
-	char fn[4096];
-	static char *ext = ".bin";
+	int l, j;
 
 	l = strlen(prefix);
 	if (l > 4060)
 		l = 4060;
+	strncpy(fn, prefix, l);
+	j = l;
+	fn[j++] = '-';
+	j += fractostr(fn + j, p->trun, FLT_EPSILON);
+	fn[j++] = '-';
+	j += sprintf(fn + j, "%d", p->np);
+	fn[j++] = '-';
+	j += fractostr(fn + j, p->dr, FLT_EPSILON);
+	strcpy(fn + j, ".bin");
+}
+
+int avgw_shapes_unique(const char *prefix, int n, const gridparam_t *p)
+{
+	int i, j;
+	char fn[4096], prev[4096];
+
 	for (i = 0; i < n; i++) {
-		strncpy(fn, prefix, l);
-		j = l;
-		fn[j++] = '-';
-		j += fractostr(fn + j, p[i].trun, FLT_EPSILON);
-		fn[j++] = '-';
-		j += sprintf(fn + j, "%d", p[i].np);
-		fn[j++] = '-';
-		j += fractostr(fn + j, p[i].dr, FLT_EPSILON);
-		strcpy(fn + j, ext);
+		avgw_shape_filename(prefix, &p[i], fn);
+		for (j = 0; j < i; j++) {
+			avgw_shape_filename(prefix, &p[j], prev);
+			if (strcmp(fn, prev) == 0)
+				return -1;
+		}
+	}
+	return 0;
+}
+
+#ifdef MPI
+int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, MPI_File *f)
+{
+	int i, err;
+	char fn[4096];
+
+	for (i = 0; i < n; i++) {
+		avgw_shape_filename(prefix, &p[i], fn);
 
 		err = MPI_File_open(MPI_COMM_WORLD, fn, MPI_MODE_WRONLY | MPI_MODE_CREATE , MPI_INFO_NULL, &f[i]);
 		if (err)
@@ -138,23 +160,11 @@ int avgw_shapes_close(int n, MPI_File *f)
 #else
 int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, FILE **f)
 {
-	int i, l, j;
+	int i;
 	char fn[4096];
-	static char *ext = ".bin";
 
-	l = strlen(prefix);
-	if (l > 4060)
-		l = 4060;
 	for (i = 0; i < n; i++) {
-		strncpy(fn, prefix, l);
-		j = l;
-		fn[j++] = '-';
-		j += fractostr(fn + j, p[i].trun, FLT_EPSILON);
-		fn[j++] = '-';
-		j += sprintf(fn + j, "%d", p[i].np);
-		fn[j++] = '-';
-		j += fractostr(fn + j, p[i].dr, FLT_EPSILON);
-		strcpy(fn + j, ext);
+		avgw_shape_filename(prefix, &p[i], fn);
 
 		f[i] = fopen(fn, "wb");
 		if (!f[i])
