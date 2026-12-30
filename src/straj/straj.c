@@ -190,11 +190,16 @@ int main(int narg, char **argv)
 	pos = 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank;
 	blen = nproc * s.nfun * sizeof(float);
 	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
-	if (!err)
-		err = MPI_File_set_size(out, 0);
 	if (err) {
 		set_mpi_error(err);
-		print_error("MPI_File_open:");
+		print_error("MPI_File_open");
+		abort_mpi_on_error();
+		goto err5;
+	}
+	err = MPI_File_set_size(out, 0);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_set_size");
 		abort_mpi_on_error();
 		goto err5;
 	}
