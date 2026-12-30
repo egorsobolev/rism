@@ -249,7 +249,13 @@ int main(int narg, char **argv)
 	exitcode = EXIT_SUCCESS;
 err6:
 #ifdef MPI
-	MPI_File_close(&out);
+	err = MPI_File_close(&out);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_File_close");
+		abort_mpi_on_error();
+		exitcode = EXIT_FAILURE;
+	}
 #else
 	if (fclose(out)) {
 		perror("fclose");
