@@ -181,6 +181,7 @@ int main(int narg, char **argv)
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_File_open:");
+		abort_mpi_on_error();
 		goto err5;
 	}
 	/*  MPI_File_set_view(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank, MPI_FLOAT, MPI_FLOAT, "native", MPI_INFO_NULL);*/
