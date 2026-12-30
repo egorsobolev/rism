@@ -251,7 +251,10 @@ err6:
 #ifdef MPI
 	MPI_File_close(&out);
 #else
-	fclose(out);
+	if (fclose(out)) {
+		perror("fclose");
+		exitcode = EXIT_FAILURE;
+	}
 #endif
 err5:
 	free(l);
