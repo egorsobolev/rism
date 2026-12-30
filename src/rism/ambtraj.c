@@ -44,8 +44,17 @@ int amb_read(ambtraj_t *traj, float *x)
 
 	n = 3 * traj->natm;
 
-	if (fscanf(traj->f, "%f", x) != 1)
-		return 0;
+	i = fscanf(traj->f, "%f", x);
+	if (i != 1) {
+		if (i == EOF && feof(traj->f) && !ferror(traj->f))
+			return 0;
+		if (!ferror(traj->f))
+			errno = EINVAL;
+		else if (!errno)
+			errno = EIO;
+		traj->err = errno;
+		return -1;
+	}
 	for (i = 1; i < n; i++) {
 		if (fscanf(traj->f, "%f", x + i) != 1) {
 			traj->err = errno;
