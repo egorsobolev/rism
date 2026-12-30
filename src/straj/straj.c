@@ -162,7 +162,13 @@ int main(int narg, char **argv)
 		}
 	}
 #ifdef MPI
-	MPI_Allreduce(&have_frame, &any_frame, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	err = MPI_Allreduce(&have_frame, &any_frame, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (err) {
+		set_mpi_error(err);
+		print_error("MPI_Allreduce");
+		abort_mpi_on_error();
+		goto err3;
+	}
 	if (!any_frame) {
 #else
 	if (!have_frame) {
