@@ -35,16 +35,16 @@ int main(int narg, char **argv)
 	};
 	int nerrors;
 	lavg_t s;
-	float *x, *l;
+	float *x = NULL, *l;
 	ambtraj_t traj;
-	int f0, fn, nskip;
+	int f0, fn, nskip, have_frame = 0;
 	double tic, toc;
 	int exitcode;
 	int rank, nproc;
 
 #ifdef MPI
 	MPI_File out;
-	int err;
+	int err, any_frame;
 	long pos, blen;
 
 	MPI_Init(&narg, &argv);
@@ -100,7 +100,7 @@ int main(int narg, char **argv)
 	f0 = opt_beg->ival[0] + opt_step->ival[0] * rank - 1;
 	fn = opt_fin->ival[0];
 	nskip = opt_step->ival[0] * nproc - 1;
-	if (fn > 0 && f0 >= fn) {
+	if (fn > 0 && opt_beg->ival[0] > fn) {
 		printf("Nothing to do. Exit.\n");
 		goto err1;
 	}
@@ -113,23 +113,34 @@ int main(int narg, char **argv)
 		printf("Process trajectory\n");
 		printf("%s\n", traj.title);
 	}
-	if (amb_ignore(&traj, f0) == -1) {
-		perror("amb_ignore");
-		goto err2;
-	}
-	if (!feof(traj.f)) {
-		x = (float *) calloc(3 * opt_natm->ival[0], sizeof(float));
-		if (!x) {
-			perror("calloc");
+	if (fn <= 0 || f0 < fn) {
+		if (amb_ignore(&traj, f0) == -1) {
+			perror("amb_ignore");
 			goto err2;
 		}
-		if (amb_read(&traj, x) == -1) {
-			perror("amb_read");
-			goto err3;
+		if (!feof(traj.f)) {
+			x = (float *) calloc(3 * opt_natm->ival[0], sizeof(float));
+			if (!x) {
+				perror("calloc");
+				goto err2;
+			}
+			have_frame = amb_read(&traj, x);
+			if (have_frame == -1) {
+				perror("amb_read");
+				goto err3;
+			}
 		}
-	} else {
-		printf("Trajectory has only %d frame(s).\n", traj.frm);
-		printf("Nothing was done.\n");
+	}
+#ifdef MPI
+	MPI_Allreduce(&have_frame, &any_frame, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	if (!any_frame) {
+#else
+	if (!have_frame) {
+#endif
+		if (!rank) {
+			printf("Trajectory has only %d frame(s).\n", traj.frm);
+			printf("Nothing was done.\n");
+		}
 		goto err3;
 	}
 
@@ -163,7 +174,7 @@ int main(int narg, char **argv)
 	}
 	fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET);
 #endif
-	while (!feof(traj.f) && (fn <= 0 || traj.frm <= fn)) {
+	while (have_frame && !feof(traj.f) && (fn <= 0 || traj.frm <= fn)) {
 		lavg_update(x, l, &s);
 #ifdef MPI
 		err = MPI_File_write_at(out, pos, l, s.nfun, MPI_FLOAT, MPI_STATUS_IGNORE);
@@ -187,18 +198,19 @@ int main(int narg, char **argv)
 				goto err6;
 			}
 			if (!feof(traj.f)) {
-				if (amb_read(&traj, x) == -1) {
+				have_frame = amb_read(&traj, x);
+				if (have_frame == -1) {
 					perror("amb_read");
 					goto err6;
 				}
 			}
 		}
 	}
+	if (lavg_finish(&s)) {
+		print_error("lavg_finish");
+		goto err6;
+	}
 	if (s.nfrm) {
-		if (lavg_finish(&s)) {
-			print_error("lavg_finish");
-			goto err6;
-		}
 		if (!rank) {
 			if (lavg_writehdr(&s, out)) {
 				print_error("lavg_writehdr");
