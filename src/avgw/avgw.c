@@ -10,15 +10,22 @@
 #include <string.h>
 #include <math.h>
 #include <float.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
 
 #include <fft.h>
 
 int avgw_func_init(const grid_t *g, avgw_func_t *f)
 {
+	if (g->ngrid >= INT_MAX || g->ngrid >= SIZE_MAX / sizeof(float) / 3) {
+		errno = ERANGE;
+		return -1;
+	}
 	f->np = g->ngrid + 1;
 	f->nz = 0;
 	f->I = 0.0;
-	f->s = (float *) malloc(3 * f->np * sizeof(float));
+	f->s = (float *) malloc(3 * (size_t) f->np * sizeof(float));
 	if (!f->s)
 		return -1;
 	f->s2 = f->s + f->np;
@@ -36,7 +43,11 @@ int avgw_mtx_init(int n, gridparam_t *p, int nfun, avgw_mtx_t *W)
 	int i, *m;
 	size_t nb;
 	nb = sizeof(float) + 2 * sizeof(int);
-	m = (int *) malloc(nfun * n * nb);
+	if (n <= 0 || nfun <= 0 || (size_t) nfun > SIZE_MAX / nb / (size_t) n) {
+		errno = ERANGE;
+		return -1;
+	}
+	m = (int *) malloc((size_t) nfun * (size_t) n * nb);
 	if (!m)
 		return -1;
 	for (i = 0; i < n; i++) {
@@ -58,18 +69,29 @@ void avgw_mtx_free(avgw_mtx_t *W)
 
 int avgw_outbuf_init(int n, const gridparam_t *p, avgw_outbuf_t *b)
 {
-	int i, np;
+	int i;
+	size_t np, count;
 	float *m;
 	np = 0;
-	for (i = 0; i < n; i++)
-		np += p[i].np * AVGW_BUFSIZE;
+	for (i = 0; i < n; i++) {
+		if (p[i].np <= 0 || p[i].np > INT_MAX / AVGW_BUFSIZE) {
+			errno = ERANGE;
+			return -1;
+		}
+		count = (size_t) p[i].np * AVGW_BUFSIZE;
+		if (count > SIZE_MAX / sizeof(float) - np) {
+			errno = ERANGE;
+			return -1;
+		}
+		np += count;
+	}
 	m = (float *) malloc(np * sizeof(float));
 	if (!m)
 		return -1;
 
 	for (i = 0; i < n; i++) {
 		b[i].mem = b[i].cur = m;
-		m += p[i].np * AVGW_BUFSIZE;
+		m += (size_t) p[i].np * AVGW_BUFSIZE;
 			/*
 			b[i].n = 0;*/
 	}
@@ -88,25 +110,32 @@ int avgw_write_hdr(avgw_mtx_t *W, MPI_File f)
 	static int len[] = {1, 1, 1};
 	static MPI_Aint disp[] = {offsetof(avgw_mtx_t, np), offsetof(avgw_mtx_t, dr), offsetof(avgw_mtx_t, nfun)};
 	MPI_Datatype hdrtype;
-	int err;
+	MPI_Status status;
+	int err, nwritten;
 
 	err = MPI_Type_create_struct(3, len, disp, tp, &hdrtype);
 	if (err)
 		goto err1;
 	err = MPI_Type_commit(&hdrtype);
 	if (err)
-		goto err1;
+		goto err2;
 	err = MPI_File_seek(f, 0, MPI_SEEK_SET);
 	if (err)
-		goto err1;
-	err = MPI_File_write(f, W, 1, hdrtype, MPI_STATUS_IGNORE);
+		goto err2;
+	err = MPI_File_write(f, W, 1, hdrtype, &status);
+	if (!err)
+		err = MPI_Get_count(&status, hdrtype, &nwritten);
+	if (!err && nwritten != 1)
+		err = MPI_ERR_IO;
 	if (err)
-		goto err1;
+		goto err2;
 	err = MPI_Type_free(&hdrtype);
 	if (err)
 		goto err1;
 	return 0;
 
+ err2:
+	MPI_Type_free(&hdrtype);
  err1:
 	set_mpi_error(err);
 	return -1;
@@ -170,7 +199,7 @@ void avgw_hist2aw(grid_t *g, int n, int i0, int nsamp, const unsigned *h, avgw_f
 	w1 = 0.0;
 	for (i = f->np - 2; i > 0; --i) {
 		w0 = f->s[i];
-		if (w1 == 0.0 || (w0 * w1) < 0.0) {
+		if ((w1 == 0.0 && w0 != 0.0) || (w0 * w1) < 0.0) {
 			f->I -= fabs(w0 * w1 / (w0 - w1));
 			f->nz++;
 		}
@@ -203,12 +232,12 @@ void avgw_itail(const grid_t *g, const avgw_func_t *f, const avgw_shapes_t *s, a
 		/* int |w(k)|dk, k=icut..inf */
 		while (i >= 0 && I1 < err && nz <= nzmax) {
 			w0 = f->s[i];
-			if (w1 == 0.0 || (w0 * w1) < 0.0) {
+			if ((w1 == 0.0 && w0 != 0.0) || (w0 * w1) < 0.0) {
 				nz++;
 				c[j].Icut = I1;
 				c[j].nz = f->nz - nz;
 				I1 -= fabs(w0 * w1 / (w0 - w1));
-				lcut = g->dk * (i + w0 / fabs(w0 - w1));
+				lcut = g->dk * (i + w0 / (w0 - w1));
 			}
 			I1 += fabs(w0);
 			w1 = w0;

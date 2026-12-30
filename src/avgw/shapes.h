@@ -38,6 +38,7 @@ typedef struct AVGW_SHAPES avgw_shapes_t;
 
 int avgw_shape_parse(const grid_t *g, const char *shape, gridparam_t *p);
 void avgw_shapes_print(avgw_shapes_t *s);
+int avgw_shapes_unique(const char *prefix, int n, const gridparam_t *p);
 #ifdef MPI
 int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, MPI_File *f);
 int avgw_shapes_close(int n, MPI_File *f);
