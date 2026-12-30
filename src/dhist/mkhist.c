@@ -161,17 +161,21 @@ int main(int narg, char **argv)
 		print_error("dhist_write_hist");
 		goto err6;
 	}
-	toc = walltime();
-	if (!rank)
-		printf("%10lf s, %ld bytes, %d numbers\n", toc - tic, s.nfun * sizeof(float) + 2 * d.nfun * sizeof(int) + d.n * sizeof(unsigned), d.n);
 	exitcode = EXIT_SUCCESS;
 
 err6:
 #ifdef MPI
 	MPI_File_close(&out);
 #else
-	fclose(out);
+	if (fclose(out)) {
+		perror("fclose");
+		exitcode = EXIT_FAILURE;
+	}
 #endif
+	if (exitcode == EXIT_SUCCESS && !rank) {
+		toc = walltime();
+		printf("%10lf s, %ld bytes, %d numbers\n", toc - tic, s.nfun * sizeof(float) + 2 * d.nfun * sizeof(int) + d.n * sizeof(unsigned), d.n);
+	}
 err5:
 	dhist_free(&d);
 err3:
