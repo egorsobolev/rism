@@ -48,30 +48,28 @@ int amb_read(ambtraj_t *traj, float *x)
 	if (i != 1) {
 		if (i == EOF && feof(traj->f) && !ferror(traj->f))
 			return 0;
-		if (!ferror(traj->f))
-			errno = EINVAL;
-		else if (!errno)
-			errno = EIO;
-		traj->err = errno;
-		return -1;
+		goto read_error;
 	}
 	for (i = 1; i < n; i++) {
-		if (fscanf(traj->f, "%f", x + i) != 1) {
-			traj->err = errno;
-			return -1;
-		}
+		if (fscanf(traj->f, "%f", x + i) != 1)
+			goto read_error;
 	}
 	if (traj->ewald) {
-		if (fscanf(traj->f, "%f%f%f", &a, &b, &c) != 3) {
-			traj->err = errno;
-			return -1;
-		}
+		if (fscanf(traj->f, "%f%f%f", &a, &b, &c) != 3)
+			goto read_error;
 	}
 	i = fgetc(traj->f);
 	while (i != EOF && i != '\n')
 		i = fgetc(traj->f);
 	traj->frm++;
 	return 1;
+read_error:
+	if (!ferror(traj->f))
+		errno = EINVAL;
+	else if (!errno)
+		errno = EIO;
+	traj->err = errno;
+	return -1;
 }
 int amb_ignore(ambtraj_t *traj, int nskip)
 {
