@@ -81,6 +81,11 @@ int main(int narg, char **argv)
 		printf("Try '%s --help' for more information.\n", argv[0]);
 		goto err1;
 	}
+	if (opt_np->ival[0] <= 0) {
+		if (!rank)
+			fprintf(stderr, "%s: grid size must be positive\n", argv[0]);
+		goto err1;
+	}
 	if (opt_dr->dval[0] <= 0.0) {
 		if (!rank)
 			fprintf(stderr, "%s: spatial grid step must be positive\n", argv[0]);
