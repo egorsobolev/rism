@@ -1,6 +1,9 @@
 #include <rism/utils.h>
 
 #include <time.h>
+#ifdef MPI
+#include <stdlib.h>
+#endif
 
 walltime_t walltime()
 {
@@ -13,3 +16,16 @@ walltime_t walltime()
 	micros += tms.tv_nsec / 1000 + (int64_t) (tms.tv_nsec % 1000 >= 500);
 	return micros;
 }
+
+#ifdef MPI
+int rism_mpi_sync_exitcode(int *exitcode, MPI_Comm comm)
+{
+	int failed, any_failed, err;
+
+	failed = *exitcode != EXIT_SUCCESS;
+	err = MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, comm);
+	if (err != MPI_SUCCESS || any_failed)
+		*exitcode = EXIT_FAILURE;
+	return err;
+}
+#endif

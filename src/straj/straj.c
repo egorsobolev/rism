@@ -288,7 +288,7 @@ err6:
 		abort_mpi_on_error();
 		exitcode = EXIT_FAILURE;
 	}
-	err = MPI_Allreduce(MPI_IN_PLACE, &exitcode, 1, MPI_INT, MPI_MAX, MPI_COMM_WORLD);
+	err = rism_mpi_sync_exitcode(&exitcode, MPI_COMM_WORLD);
 	if (err) {
 		set_mpi_error(err);
 		print_error("MPI_Allreduce");
