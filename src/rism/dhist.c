@@ -114,7 +114,7 @@ int dhist_process_l(dhist_t *d, int nfrm, MPI_File in)
 	if (!l)
 		return -1;
 
-	st = 3 * sizeof(int) + (MPI_Offset) 4 * d->nfun * sizeof(double) + (MPI_Offset) d->f0 * sizeof(float);
+	st = (MPI_Offset) lavg_header_size(d->nfun) + (MPI_Offset) d->f0 * sizeof(float);
 	for (i = 0; i < nfrm; i++) {
 		err = MPI_File_read_at(in, st, l, d->fn, MPI_FLOAT, &status);
 		err = rism_mpi_check_count(err, &status, MPI_FLOAT, d->fn);

@@ -12,6 +12,11 @@
 #include <mpi/mpi.h>
 #endif
 
+uint64_t lavg_header_size(int nfun)
+{
+	return 3 * sizeof(int) + (uint64_t) 4 * nfun * sizeof(double);
+}
+
 static int lavg_alloc_stats(lavg_t *s)
 {
 	s->mn = (double *) calloc(4 * s->nfun, sizeof(double));

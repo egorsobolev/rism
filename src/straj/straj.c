@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <limits.h>
+#include <errno.h>
 
 #include <argtable2.h>
 
@@ -184,7 +185,7 @@ int main(int narg, char **argv)
 	}
 
 #ifdef MPI
-	pos = 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank;
+	pos = (MPI_Offset) lavg_header_size(s.nfun) + (MPI_Offset) s.nfun * sizeof(float) * rank;
 	blen = (MPI_Offset) nproc * s.nfun * sizeof(float);
 	err = MPI_File_open(MPI_COMM_WORLD, opt_out->filename[0], MPI_MODE_WRONLY | MPI_MODE_CREATE, MPI_INFO_NULL, &out);
 	if (err) {
@@ -200,14 +201,18 @@ int main(int narg, char **argv)
 		abort_mpi_on_error();
 		goto err5;
 	}
-	/*  MPI_File_set_view(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int) + s.nfun * sizeof(float) * rank, MPI_FLOAT, MPI_FLOAT, "native", MPI_INFO_NULL);*/
 #else
 	out = fopen(opt_out->filename[0], "wb");
 	if (!out) {
 		perror("fopen");
 		goto err5;
 	}
-	if (fseek(out, 4 * s.nfun * sizeof(double) + 3 * sizeof(int), SEEK_SET)) {
+	if (lavg_header_size(s.nfun) > LONG_MAX) {
+		errno = EOVERFLOW;
+		perror("fseek");
+		goto err6;
+	}
+	if (fseek(out, (long) lavg_header_size(s.nfun), SEEK_SET)) {
 		perror("fseek");
 		goto err6;
 	}
