@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <memory.h>
 #include <stdio.h>
+#include <errno.h>
+#include <limits.h>
 
 #ifdef MPI
 #include <mpi/mpi.h>
@@ -13,11 +15,20 @@
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
 	int m, i;
-	double a;
+	double a, b;
 	d->np = np;
 	d->dr = dr;
 	d->nfun = s->nfun;
 	d->nfrm = s->nfrm;
+
+	for (i = 0; i < s->nfun; i++) {
+		a = (float) s->mn[i] / dr + .5;
+		b = (float) s->mx[i] / dr + .5;
+		if (!(a >= INT_MIN && a <= INT_MAX && b >= INT_MIN && b <= INT_MAX)) {
+			errno = ERANGE;
+			return -1;
+		}
+	}
 
 	dhist_setlocal(s->nfun, n, p, d);
 
