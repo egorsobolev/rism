@@ -125,7 +125,7 @@ int main(int narg, char **argv)
 		}
 		if (amb_read(&traj, x) == -1) {
 			perror("amb_read");
-			goto err6;
+			goto err3;
 		}
 	} else {
 		printf("Trajectory has only %d frame(s).\n", traj.frm);
