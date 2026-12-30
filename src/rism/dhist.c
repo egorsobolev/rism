@@ -18,9 +18,18 @@ uint64_t dhist_header_size(int nfun)
 	return sizeof(double) + ((uint64_t) 4 + (uint64_t) 2 * nfun) * sizeof(int);
 }
 
+static int dhist_alloc_indices(dhist_t *d, int n)
+{
+	d->lm = (int *) calloc(2 * n, sizeof(int));
+	if (!d->lm)
+		return -1;
+	d->ld = d->lm + n;
+	return 0;
+}
+
 int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 {
-	int m, i, total = 0;
+	int i, total = 0;
 	double a, b;
 	long long width;
 	d->np = np;
@@ -49,11 +58,8 @@ int dhist_init(int np, double dr, const lavg_t *s, int n, int p, dhist_t *d)
 
 	dhist_setlocal(s->nfun, n, p, d);
 
-	m = 2 * d->fn;
-	d->lm = (int *) calloc(m, sizeof(int));
-	if (!d->lm)
+	if (dhist_alloc_indices(d, d->fn))
 		return -1;
-	d->ld = d->lm + d->fn;
 
 	d->hst0 = 0;
 	for (i = 0; i < d->f0; i++)
@@ -253,12 +259,11 @@ int dhist_read_hdr(dhist_t *d, int n, MPI_File f)
 		return -1;
 
 	m = 2 * d->nfun;
-	d->lm = (int *) calloc(m, sizeof(int));
-	if (dhist_mpi_sync_error(d->lm ? MPI_SUCCESS : MPI_ERR_NO_MEM)) {
+	err = dhist_alloc_indices(d, d->nfun);
+	if (dhist_mpi_sync_error(err ? MPI_ERR_NO_MEM : MPI_SUCCESS)) {
 		free(d->lm);
 		return -1;
 	}
-	d->ld = d->lm + d->nfun;
 
 	if (dhist_mpi_read_hdr_part(f, d->lm, m, MPI_INT)) {
 		free(d->lm);
@@ -285,10 +290,8 @@ int dhist_read_hdr(dhist_t *d, int n, FILE *f)
 		goto err1;
 
 	m = 2 * d->nfun;
-	d->lm = (int *) calloc(m, sizeof(int));
-	if (!d->lm)
+	if (dhist_alloc_indices(d, d->nfun))
 		goto err1;
-	d->ld = d->lm + d->nfun;
 	if (fread(d->lm, sizeof(int), m, f) != m) {
 		free(d->lm);
 		goto err1;
