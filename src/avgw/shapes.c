@@ -107,13 +107,15 @@ int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, MPI_File *
 		if (err)
 			break;
 		err = MPI_File_set_size(f[i], 0);
-		if (err)
+		if (err) {
+			MPI_File_close(&f[i]);
 			break;
+		}
 	}
 	if (i == n)
 		return 0;
 	set_mpi_error(err);
-	for (; i >=0; i--)
+	for (i--; i >= 0; i--)
 		MPI_File_close(&f[i]);
 	return -1;
 }
@@ -152,7 +154,7 @@ int avgw_shapes_open(const char *prefix, int n, const gridparam_t *p, FILE **f)
 	}
 	if (i == n)
 		return 0;
-	for (; i >=0; i--)
+	for (i--; i >= 0; i--)
 		fclose(f[i]);
 	return -1;
 }
