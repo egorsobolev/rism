@@ -9,8 +9,6 @@ mpi:    mkavgw.MPI
 include ../objects.mk
 
 PROGRAM = mkavgw
-include ../fft_program.mk
-
-include ../librism.mk
-
-include ../cpocketfft.mk
+PROGRAM_FFT = 1
+PROGRAM_LIBS = -lm
+include ../program.mk

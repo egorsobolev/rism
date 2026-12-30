@@ -9,6 +9,5 @@ mpi:    mkhist.MPI
 include ../objects.mk
 
 PROGRAM = mkhist
-include ../trajectory_program.mk
-
-include ../librism.mk
+PROGRAM_LIBS = -lm
+include ../program.mk

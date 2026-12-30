@@ -10,10 +10,7 @@ OBJECT_CFLAGS = -fopenmp
 include ../objects.mk
 
 PROGRAM = awrism
-PROGRAM_LIBS = -lopenblas
+PROGRAM_FFT = 1
+PROGRAM_LIBS = -lopenblas -lm
 PROGRAM_LFLAGS = -fopenmp
-include ../fft_program.mk
-
-include ../librism.mk
-
-include ../cpocketfft.mk
+include ../program.mk

@@ -9,6 +9,5 @@ mpi:	straj.MPI
 include ../objects.mk
 
 PROGRAM = straj
-include ../trajectory_program.mk
-
-include ../librism.mk
+PROGRAM_LIBS = -lm
+include ../program.mk
