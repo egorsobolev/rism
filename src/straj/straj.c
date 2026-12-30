@@ -16,6 +16,13 @@
 # define walltime()      ((double) walltime() * 1e-6)
 #endif
 
+static void abort_mpi_on_trajectory_error(void)
+{
+#ifdef MPI
+	MPI_Abort(MPI_COMM_WORLD, EXIT_FAILURE);
+#endif
+}
+
 int main(int narg, char **argv)
 {
 	struct arg_int *opt_natm, *opt_beg, *opt_step, *opt_fin;
@@ -111,6 +118,7 @@ int main(int narg, char **argv)
 
 	if (amb_open(opt_traj->filename[0], opt_natm->ival[0], opt_ewald->count > 0, &traj)) {
 		perror("amb_open");
+		abort_mpi_on_trajectory_error();
 		goto err1;
 	}
 	if (!rank) {
@@ -120,6 +128,7 @@ int main(int narg, char **argv)
 	if (fn <= 0 || f0 < fn) {
 		if (amb_ignore(&traj, f0) == -1) {
 			perror("amb_ignore");
+			abort_mpi_on_trajectory_error();
 			goto err2;
 		}
 		if (!feof(traj.f)) {
@@ -131,6 +140,7 @@ int main(int narg, char **argv)
 			have_frame = amb_read(&traj, x);
 			if (have_frame == -1) {
 				perror("amb_read");
+				abort_mpi_on_trajectory_error();
 				goto err3;
 			}
 		}
@@ -199,12 +209,14 @@ int main(int narg, char **argv)
 		if (!feof(traj.f)) {
 			if (amb_ignore(&traj, nskip) == -1) {
 				perror("amb_ignore");
+				abort_mpi_on_trajectory_error();
 				goto err6;
 			}
 			if (!feof(traj.f)) {
 				have_frame = amb_read(&traj, x);
 				if (have_frame == -1) {
 					perror("amb_read");
+					abort_mpi_on_trajectory_error();
 					goto err6;
 				}
 			}
