@@ -81,6 +81,11 @@ int amb_ignore(ambtraj_t *traj, int nskip)
 	while (!feof(traj->f) && n < nskip) {
 		i = 0;
 		c = fgetc(traj->f);
+		if (c == EOF && ferror(traj->f)) {
+			traj->err = errno ? errno : EIO;
+			errno = traj->err;
+			return -1;
+		}
 		if (c != EOF) {
 			do {
 				if (c == '\n')
