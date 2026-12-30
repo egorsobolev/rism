@@ -10,6 +10,9 @@
 #include <string.h>
 #include <math.h>
 #include <float.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
 
 #include <fft.h>
 
@@ -58,18 +61,29 @@ void avgw_mtx_free(avgw_mtx_t *W)
 
 int avgw_outbuf_init(int n, const gridparam_t *p, avgw_outbuf_t *b)
 {
-	int i, np;
+	int i;
+	size_t np, count;
 	float *m;
 	np = 0;
-	for (i = 0; i < n; i++)
-		np += p[i].np * AVGW_BUFSIZE;
+	for (i = 0; i < n; i++) {
+		if (p[i].np <= 0 || p[i].np > INT_MAX / AVGW_BUFSIZE) {
+			errno = ERANGE;
+			return -1;
+		}
+		count = (size_t) p[i].np * AVGW_BUFSIZE;
+		if (count > SIZE_MAX / sizeof(float) - np) {
+			errno = ERANGE;
+			return -1;
+		}
+		np += count;
+	}
 	m = (float *) malloc(np * sizeof(float));
 	if (!m)
 		return -1;
 
 	for (i = 0; i < n; i++) {
 		b[i].mem = b[i].cur = m;
-		m += p[i].np * AVGW_BUFSIZE;
+		m += (size_t) p[i].np * AVGW_BUFSIZE;
 			/*
 			b[i].n = 0;*/
 	}
