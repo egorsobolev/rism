@@ -4,6 +4,7 @@
 #include <rism/error.h>
 #include <rism/utils.h>
 #include <rism/cli.h>
+#include <rism/io.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -170,18 +171,11 @@ int main(int narg, char **argv)
 		goto err1;
 
 #ifdef MPI
-	err = MPI_File_open(MPI_COMM_WORLD, opt_in->filename[0], MPI_MODE_RDONLY , MPI_INFO_NULL, &in);
-	if (err) {
-		set_mpi_error(err);
-		print_error("MPI_File_open:");
+	if (rism_open_input(opt_in->filename[0], MPI_COMM_WORLD, &in))
 		goto err1;
-	}
 #else
-	in = fopen(opt_in->filename[0], "rb");
-	if (!in) {
-		perror("fopen");
+	if (rism_open_input(opt_in->filename[0], &in))
 		goto err1;
-	}
 #endif
 
 	if (dhist_read_hdr(&d, AVGW_BUFSIZE, in)) {
