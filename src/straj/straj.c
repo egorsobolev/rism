@@ -85,6 +85,10 @@ int main(int narg, char **argv)
 		printf("Try '%s --help' for more information.\n", argv[0]);
 		goto err1;
 	}
+	if (opt_natm->ival[0] < 1) {
+		printf("invalid value of option -a, --atoms=<natm>\n");
+		goto err1;
+	}
 	if (opt_beg->ival[0] < 1) {
 		printf("invalid value of option -b, --start=<f0>\n");
 		goto err1;
