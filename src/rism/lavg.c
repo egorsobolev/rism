@@ -144,7 +144,7 @@ void lavg_update(const float *x, float *l, lavg_t *s)
 int lavg_finish(lavg_t *s)
 {
 	int i, nfrm;
-	double m;
+	double m, variance;
 
 #ifdef MPI
 	int rank, err;
@@ -181,7 +181,8 @@ int lavg_finish(lavg_t *s)
 	m = 1.0 / (s->nfrm - 1);
 	for (i = 0; i < s->nfun; i++) {
 		s->mean[i] /= s->nfrm;
-		s->std[i] = sqrt(m * (s->std[i] - s->nfrm * s->mean[i] * s->mean[i]));
+		variance = m * (s->std[i] - s->nfrm * s->mean[i] * s->mean[i]);
+		s->std[i] = sqrt(variance < 0 ? 0 : variance);
 	}
 	return 0;
 #ifdef MPI
